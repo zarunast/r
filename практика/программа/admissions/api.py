@@ -111,6 +111,7 @@ class EnrollmentReportData(Input):
     order_date: date
     protocol_number: str = Field(min_length=1, max_length=100)
     protocol_date: date
+    all_enrolled: bool = False
 
 
 def model_dict(obj):
@@ -404,6 +405,15 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, front
     def calls(year: int, change_deadline: date, payment_deadline: date, s=Depends(session)):
         return svc.call_queue(s, year, change_deadline, payment_deadline)
 
+    @app.get("/calls/history", dependencies=private)
+    def call_history(year: int, s=Depends(session)):
+        rows = s.execute(select(Call, Application, Applicant).select_from(Call).join(Application).join(Applicant)
+                         .where(Application.year == year).order_by(Call.at.desc(), Call.id.desc()))
+        return [{"id": call.id, "at": call.at.replace(tzinfo=timezone.utc) if call.at.tzinfo is None else call.at, "result": call.result, "comment": call.comment,
+                 "full_name": " ".join(filter(None, (person.surname, person.first_name, person.patronymic))),
+                 "phone": person.profile.get("Телефон", ""), "direction": app.direction}
+                for call, app, person in rows]
+
     @app.post("/calls", dependencies=private, status_code=201)
     def log_call(body: CallData, user=Depends(staff), s=Depends(session)):
         svc.require(s, Application, body.application_id)
@@ -462,15 +472,16 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, front
     def report(year: int, direction: str, campaign: str, study_form: str, quota: Quota,
                format: Literal["xlsx", "pdf"] = "xlsx", s=Depends(session)):
         rows = svc.ranking(s, year, direction, campaign, study_form, quota.value)
-        content = svc.xlsx_bytes(rows) if format == "xlsx" else svc.pdf_bytes(rows)
+        content = svc.xlsx_bytes(svc.ranking_report_rows(rows, campaign)) if format == "xlsx" else svc.pdf_bytes(rows, campaign)
         return Response(content, media_type="application/pdf" if format == "pdf" else
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Content-Disposition": f'attachment; filename="ranking.{format}"'})
 
     @app.get("/reports/accounting", dependencies=private)
     def accounting(year: int, s=Depends(session)):
-        rows = [{"contract_number": c.number, "applicant_number": a.applicant_number,
-                 "direction": a.direction, "stage": c.stage, "paid": c.paid}
+        rows = [{"Номер договора": c.number, "Номер абитуриента": a.applicant_number,
+                 "Направление": a.direction, "Этап": svc.STAGE_LABELS[c.stage],
+                 "Оплата": "Подтверждена" if c.paid else "Не подтверждена"}
                 for c, a in s.execute(select(Contract, Application).join(Application).where(Application.year == year))]
         return Response(svc.xlsx_bytes(rows), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 

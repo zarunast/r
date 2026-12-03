@@ -112,7 +112,9 @@ def attach_web(app, db, session, staff, frontend_dist=None):
                            consent=a.consent, priority=a.priority, status=a.status)
         plans = {p.quota: p.seats for p in s.scalars(select(SeatPlan).where(SeatPlan.year == year,
                  SeatPlan.direction == direction, SeatPlan.campaign == campaign, SeatPlan.study_form == study_form))}
-        return {"lists": public, "seats": plans}
+        contest = svc.contest_query(year, campaign=campaign).subquery()
+        participants = s.scalar(select(func.count(func.distinct(contest.c.applicant_number))))
+        return {"lists": public, "seats": plans, "campaign_participants": participants}
 
     @app.get("/contracts", dependencies=private)
     def contracts(year: int, q: str = "", stage: str | None = None, paid: bool | None = None,

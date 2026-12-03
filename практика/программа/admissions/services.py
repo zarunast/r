@@ -17,6 +17,10 @@ from .models import Applicant, Application, Call, Contract, ContractEvent, Quota
 
 
 ACTIVE = ("participating", "accepted", "enrolled")
+QUOTA_LABELS = {"general": "Основной конкурс", "paid": "Платное обучение",
+                "special": "Особая квота", "separate": "Отдельная квота", "target": "Целевая квота"}
+STAGE_LABELS = {"draft": "Черновик", "issued": "Выдан", "signed": "Подписан",
+                "registered": "Зарегистрирован", "cancelled": "Отменён"}
 LOCATIONS = {"admissions", "applicant", "accounting", "archive"}
 TRANSITIONS = {
     "draft": {"issued", "cancelled"}, "issued": {"signed", "cancelled"},
@@ -47,11 +51,16 @@ def group_query(year, direction=None, campaign=None, study_form=None, quota=None
     return q
 
 
+def contest_query(year, direction=None, campaign=None, study_form=None, quota=None):
+    query = group_query(year, direction, campaign, study_form, quota).where(Application.status.in_(ACTIVE))
+    if is_college(campaign):
+        query = query.where(Application.source["Средний балл аттестата"].as_string().is_not(None))
+    return query
+
+
 def ranking(session, year, direction, campaign, study_form, quota):
     """Ничьи разрешаются номером для стабильности; это не правило приказа о зачислении."""
-    q = group_query(year, direction, campaign, study_form, quota).where(Application.status.in_(ACTIVE))
-    if is_college(campaign):
-        q = q.where(Application.source["Средний балл аттестата"].as_string().is_not(None))
+    q = contest_query(year, direction, campaign, study_form, quota)
     rows = session.scalars(q.order_by(Application.total_score.desc(), Application.applicant_number)).all()
     result = []
     previous = None
@@ -229,7 +238,14 @@ def xlsx_bytes(rows):
     return out.getvalue()
 
 
-def pdf_bytes(rows):
+def ranking_report_rows(rows, campaign):
+    score_label = "Средний балл аттестата" if is_college(campaign) else "Конкурсные баллы"
+    return [{"Место": row["rank"], "Номер абитуриента": row["applicant_number"],
+             score_label: row["score"], "Категория": QUOTA_LABELS[row["quota"]],
+             "Направление": row.get("direction", "")} for row in rows]
+
+
+def pdf_bytes(rows, campaign=""):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfbase import pdfmetrics
@@ -243,9 +259,9 @@ def pdf_bytes(rows):
         raise ValueError("Для отчёта PDF установите DejaVu Sans или Arial")
     pdfmetrics.registerFont(TTFont("ReportSans", str(font)))
     out = io.BytesIO()
-    columns = ["rank", "applicant_number", "score", "quota"]
-    data = [["Место", "Номер абитуриента", "Баллы", "Квота"]]
-    data += [[str(row.get(k, "")) for k in columns] for row in rows]
+    score_label = "Средний балл аттестата" if is_college(campaign) else "Конкурсные баллы"
+    data = [["Место", "Номер абитуриента", score_label, "Категория"]]
+    data += [list(row.values())[:4] for row in ranking_report_rows(rows, campaign)]
     table = Table(data, repeatRows=1)
     table.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), "ReportSans"),
                                ("BACKGROUND", (0, 0), (-1, 0), colors.lightgrey),

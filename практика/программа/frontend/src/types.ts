@@ -76,6 +76,7 @@ export type Rank = {
   direction: string;
 };
 export type RankingsData = {
+  campaign_participants?: number;
   lists: Record<Quota, Rank[]>;
   seats: Partial<Record<Quota, number>>;
 };

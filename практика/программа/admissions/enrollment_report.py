@@ -36,13 +36,17 @@ def registered_order_numbers(session, year):
     return sorted(session.scalars(select(number).distinct()).all())
 
 
-def enrollment_document(session, year, order_number, order_date, protocol_number, protocol_date):
-    rows = session.execute(enrolled_for_report(year).add_columns(Applicant).join(Applicant)
-                           .where(ORDER_NUMBER == order_number)
-                           .order_by(Application.direction, Application.total_score.desc(),
-                                     Application.applicant_number)).all()
+def enrollment_document(session, year, order_number, order_date, protocol_number, protocol_date,
+                        all_enrolled=False):
+    query = select(Application, Applicant).join(Applicant).where(
+        Application.year == year, Application.campaign == "СПО",
+        Application.status == "enrolled", Application.enrolled_at.is_not(None),
+    ) if all_enrolled else enrolled_for_report(year).add_columns(Applicant).join(Applicant).where(
+        ORDER_NUMBER == order_number)
+    rows = session.execute(query.order_by(Application.direction, Application.total_score.desc(),
+                                          Application.applicant_number)).all()
     if not rows:
-        raise LookupError("В выбранной кампании нет зачисленных по этому приказу")
+        raise LookupError("В выбранном списке нет зачисленных абитуриентов")
     sections = defaultdict(list)
     for app, person in rows:
         sections[(app.quota, app.study_form, app.enrolled_at.date())].append((app, person))

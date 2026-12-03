@@ -13,6 +13,7 @@ import {
   numberFormat,
   params,
   quotaLabels,
+  statusLabels,
   type Group,
   type Quota,
   type Rank,
@@ -73,7 +74,7 @@ export function Rankings() {
     <>
       <PageHeading
         title="Конкурсные рейтинги"
-        subtitle="Пять конкурсных списков для каждой группы поступления"
+        subtitle="Выберите программу и категорию конкурса"
       >
         <button
           className="button"
@@ -90,11 +91,11 @@ export function Rankings() {
           disabled={!rows.length}
           onClick={async () => {
             try {
-              if (demo) csvFile(exportRows(), "ranking-demo.csv");
+              if (demo) csvFile(exportRows(), "Конкурсный список.csv");
               else
                 await download(
                   `/reports/ranking?${query}&quota=${quota}&format=xlsx`,
-                  "ranking.xlsx",
+                  "Конкурсный список.xlsx",
                 );
               notify("Рейтинг выгружен");
             } catch (e) {
@@ -123,8 +124,14 @@ export function Rankings() {
       </section>
       {catalog.error && <ErrorState error={catalog.error} />}
       <div className="ranking-metrics">
+        {data?.campaign_participants != null && (
+          <div>
+            <span>Абитуриентов во всех группах кампании</span>
+            <strong>{numberFormat(data.campaign_participants)}</strong>
+          </div>
+        )}
         <div>
-          <span>Заявлений в конкурсе</span>
+          <span>Заявлений в выбранном списке</span>
           <strong>{numberFormat(rows.length)}</strong>
         </div>
         <div>
@@ -186,6 +193,7 @@ export function Rankings() {
                   <th>Баллы</th>
                   <th className="center">Приоритет</th>
                   <th>Согласие</th>
+                  <th>Статус</th>
                   <th />
                 </tr>
               </thead>
@@ -226,6 +234,7 @@ export function Rankings() {
                         </Badge>
                       )}
                     </td>
+                    <td>{statusLabels[row.status]}</td>
                     <td>
                       <button
                         className="icon-button"

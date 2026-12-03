@@ -61,7 +61,7 @@ def test_registered_enrollment_order_document(tmp_path, monkeypatch):
         token = client.post("/auth/token", data={"username": practice_demo.LOGIN,
                                                 "password": practice_demo.PASSWORD}).json()["access_token"]
         client.headers["Authorization"] = f"Bearer {token}"
-        assert client.get("/reports/enrollment-orders?year=2026").json() == ["ПК-ДЕМО-01"]
+        assert client.get("/reports/enrollment-orders?year=2026").json() == ["ПК-ДЕМО-01", "ПК-ДЕМО-02"]
         assert client.post("/reports/enrollment-order", json={**request, "order_number": "Нет"}).status_code == 404
         response = client.post("/reports/enrollment-order", json=request)
         assert response.status_code == 200
@@ -71,6 +71,37 @@ def test_registered_enrollment_order_document(tmp_path, monkeypatch):
         assert "01.09.2026" in paragraphs and "Итого по приложению: 1" in paragraphs
         assert [c.text for c in document.tables[0].rows[1].cells] == ["1", "ЕПГУ 000900008", "4,79"]
         assert client.get("/applicants/000900008").json()["applications"][0]["status"] == "enrolled"
+
+        all_orders = client.post("/reports/enrollment-order", json={
+            **request, "order_number": "ПК-СВОДНЫЙ", "all_enrolled": True,
+        })
+        assert all_orders.status_code == 200
+        consolidated = Document(BytesIO(all_orders.content))
+        assert sum(len(table.rows) - 1 for table in consolidated.tables) == 13
+
+        groups = client.get("/catalog/groups?year=2026").json()
+        assert {group["direction"] for group in groups} == set(practice_demo.CURRENT_DIRECTIONS)
+        ranked_people = set()
+        for group in groups:
+            rankings = client.get("/rankings", params={"year": 2026, **group}).json()
+            assert rankings["campaign_participants"] == 100
+            assert rankings["lists"]["general"]
+            ranked_people.update(row["applicant_number"] for rows in rankings["lists"].values() for row in rows)
+        assert len(ranked_people) == 100
+
+        history = client.get("/calls/history?year=2026").json()
+        assert len(history) == 100 and all(row["full_name"] and row["phone"] for row in history)
+
+        from openpyxl import load_workbook
+
+        ranked_report = client.get("/reports/ranking", params={"year": 2026, **groups[0], "quota": "general"})
+        workbook = load_workbook(BytesIO(ranked_report.content))
+        assert workbook.active["C1"].value == "Средний балл аттестата"
+        assert workbook.active["D2"].value == "Основной конкурс"
+        accounting = client.get("/reports/accounting?year=2026")
+        workbook = load_workbook(BytesIO(accounting.content))
+        assert workbook.active["A1"].value == "Номер договора"
+        assert workbook.active["E2"].value in {"Подтверждена", "Не подтверждена"}
 
 
 def test_practice_demo_counts_and_preserves_edits(tmp_path):
@@ -89,7 +120,7 @@ def test_practice_demo_counts_and_preserves_edits(tmp_path):
     seed(url)
     with db.uow() as session:
         expected = {
-            Applicant: 100, Application: 105, Contract: 100, Call: 100,
+            Applicant: 100, Application: 197, Contract: 100, Call: 100,
             ContractEvent: 269, ActivityEvent: 100, SeatPlan: 12, User: 1,
         }
         assert {model: session.scalar(select(func.count()).select_from(model)) for model in expected} == expected

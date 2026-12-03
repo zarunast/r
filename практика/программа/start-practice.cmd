@@ -10,10 +10,8 @@ if /i "%~1"=="--open" (
 )
 if not exist ".venv\Scripts\python.exe" py -m venv .venv || goto failed
 .venv\Scripts\python.exe -m pip install -r requirements.txt || goto failed
-if not exist "frontend\dist\index.html" (
-    call npm.cmd --prefix frontend ci || goto failed
-    call npm.cmd --prefix frontend run build || goto failed
-)
+call npm.cmd --prefix frontend ci || goto failed
+call npm.cmd --prefix frontend run build || goto failed
 .venv\Scripts\python.exe -m admissions practice-demo || goto failed
 if /i not "%~1"=="--open" call "%~dp0create-practice-shortcut.cmd" --quiet
 set "DATABASE_URL=sqlite:///data/practice-demo.sqlite3"

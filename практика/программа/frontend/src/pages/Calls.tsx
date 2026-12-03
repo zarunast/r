@@ -13,6 +13,16 @@ import {
   SaveButton,
 } from "../components/ui";
 
+type CallHistoryEntry = {
+  id: number;
+  at: string;
+  full_name: string;
+  direction: string;
+  phone: string;
+  result: string;
+  comment: string;
+};
+
 export function Calls() {
   const { year, demo, dates, setDates } = useStore();
   const { change, payment } = dates;
@@ -20,6 +30,9 @@ export function Calls() {
     change && payment
       ? `/calls/queue?${params({ year, change_deadline: change, payment_deadline: payment })}`
       : null,
+  );
+  const history = useLoad<CallHistoryEntry[]>(
+    demo ? null : `/calls/history?year=${year}`,
   );
   const [selected, setSelected] = useState<CallItem | null>(null);
   return (
@@ -176,6 +189,53 @@ export function Calls() {
           </div>
         )}
       </section>
+      {!demo && (
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Журнал звонков</h2>
+            <Badge tone="blue" dot={false}>
+              {history.data?.length ?? 0} записей
+            </Badge>
+          </div>
+          {history.error ? (
+            <ErrorState error={history.error} />
+          ) : history.loading ? (
+            <Busy />
+          ) : !history.data?.length ? (
+            <Empty
+              title="Звонков пока нет"
+              text="Сохранённые результаты появятся здесь."
+            />
+          ) : (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Абитуриент</th>
+                    <th>Направление</th>
+                    <th>Телефон</th>
+                    <th>Дата и время</th>
+                    <th>Результат</th>
+                    <th>Комментарий</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.data.map((call) => (
+                    <tr key={call.id}>
+                      <td>{call.full_name}</td>
+                      <td>{call.direction}</td>
+                      <td>{call.phone || "—"}</td>
+                      <td>{new Date(call.at).toLocaleString("ru-RU")}</td>
+                      <td>{callLabels[call.result]}</td>
+                      <td>{call.comment || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
       {selected && (
         <CallResult item={selected} onClose={() => setSelected(null)} />
       )}

@@ -49,7 +49,7 @@ export function Reports() {
         "В конкурсе": g.active,
         "План мест": g.seats ?? "Не задан",
       })),
-      `statistics-${year}.csv`,
+      `Статистика приёма ${year}.csv`,
     );
     notify("Статистика приёма выгружена");
   };
@@ -71,7 +71,7 @@ export function Reports() {
         try {
           await download(
             `/reports/accounting?year=${year}`,
-            `accounting-${year}.xlsx`,
+            `Ведомость бухгалтерии ${year}.xlsx`,
           );
           notify("Ведомость выгружена");
         } catch (err) {
@@ -83,7 +83,7 @@ export function Reports() {
     {
       title: "Приказ о зачислении",
       description:
-        "Проект приказа и приложения по зарегистрированным зачислениям",
+        "Проект приказа и приложения по всем зачисленным СПО или по одному приказу",
       icon: FileSpreadsheet,
       type: "Word",
       action: () => setOrderOpen(true),
@@ -296,6 +296,7 @@ function EnrollmentOrderModal({ onClose }: { onClose: () => void }) {
   const orders = useLoad<string[]>(
     demo ? null : `/reports/enrollment-orders?year=${year}`,
   );
+  const [allEnrolled, setAllEnrolled] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -306,10 +307,6 @@ function EnrollmentOrderModal({ onClose }: { onClose: () => void }) {
         <Busy />
       ) : orders.error ? (
         <ErrorState error={orders.error} />
-      ) : !orders.data?.length ? (
-        <p>
-          В этом году нет зарегистрированных зачислений СПО с номером приказа.
-        </p>
       ) : (
         <form
           onSubmit={async (event) => {
@@ -323,7 +320,7 @@ function EnrollmentOrderModal({ onClose }: { onClose: () => void }) {
               await download(
                 "/reports/enrollment-order",
                 "Приказ о зачислении.docx",
-                jsonBody({ year, ...fields }),
+                jsonBody({ year, ...fields, all_enrolled: allEnrolled }),
               );
               notify("Проект приказа сформирован");
             } catch (failure) {
@@ -335,12 +332,28 @@ function EnrollmentOrderModal({ onClose }: { onClose: () => void }) {
         >
           <div className="form-grid">
             <label className="field">
-              Номер приказа
-              <select name="order_number" required>
-                {orders.data.map((number) => (
-                  <option key={number}>{number}</option>
-                ))}
+              Кого включить
+              <select
+                value={allEnrolled ? "all" : "registered"}
+                onChange={(e) => setAllEnrolled(e.target.value === "all")}
+              >
+                <option value="all">Всех зачисленных СПО за год</option>
+                <option value="registered" disabled={!orders.data?.length}>
+                  По номеру зарегистрированного приказа
+                </option>
               </select>
+            </label>
+            <label className="field">
+              Номер приказа
+              {allEnrolled ? (
+                <input name="order_number" required maxLength={100} />
+              ) : (
+                <select name="order_number" required>
+                  {orders.data?.map((number) => (
+                    <option key={number}>{number}</option>
+                  ))}
+                </select>
+              )}
             </label>
             <label className="field">
               Дата приказа
@@ -356,8 +369,8 @@ function EnrollmentOrderModal({ onClose }: { onClose: () => void }) {
             </label>
           </div>
           <p className="form-hint">
-            Документ включает зачисленных с этим номером приказа. Формирование
-            сохраняет текущие статусы заявлений.
+            В документ попадают абитуриенты со статусом «Зачислен» из выбранного
+            списка.
           </p>
           {error && <ErrorState error={error} />}
           <div className="modal-footer">
@@ -403,7 +416,7 @@ function ReportModal({
             if (kind === "ranking")
               await download(
                 `/reports/ranking?${params({ year, ...groups[index], quota, format })}`,
-                `ranking-${year}.${format}`,
+                `Конкурсный список ${year}.${format}`,
               );
             else
               await download(
