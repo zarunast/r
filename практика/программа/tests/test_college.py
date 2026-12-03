@@ -71,3 +71,28 @@ def test_registered_enrollment_order_document(tmp_path, monkeypatch):
         assert "01.09.2026" in paragraphs and "Итого по приложению: 1" in paragraphs
         assert [c.text for c in document.tables[0].rows[1].cells] == ["1", "ЕПГУ 000900008", "4,79"]
         assert client.get("/applicants/000900008").json()["applications"][0]["status"] == "enrolled"
+
+
+def test_practice_demo_counts_and_preserves_edits(tmp_path):
+    from sqlalchemy import func, select
+
+    from admissions.db import Database
+    from admissions.models import ActivityEvent, Applicant, Application, Call, Contract, ContractEvent, SeatPlan, User
+    from admissions.practice_demo import seed
+
+    url = f"sqlite:///{tmp_path}/practice.sqlite3"
+    seed(url)
+    db = Database(url)
+    with db.uow() as session:
+        candidate = session.get(Applicant, "000910001")
+        candidate.first_name = "Изменено вручную"
+    seed(url)
+    with db.uow() as session:
+        expected = {
+            Applicant: 100, Application: 105, Contract: 100, Call: 100,
+            ContractEvent: 269, ActivityEvent: 100, SeatPlan: 12, User: 1,
+        }
+        assert {model: session.scalar(select(func.count()).select_from(model)) for model in expected} == expected
+        assert session.get(Applicant, "000910001").first_name == "Изменено вручную"
+        assert not session.scalar(select(func.count()).select_from(Contract).join(Application).where(Application.quota != "paid"))
+    db.engine.dispose()
