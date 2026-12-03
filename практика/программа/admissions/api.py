@@ -97,6 +97,14 @@ class EnrollmentData(Input):
     enrolled_at: date
 
 
+class EnrollmentReportData(Input):
+    year: int = Field(ge=2000, le=2100)
+    order_number: str = Field(min_length=1, max_length=100)
+    order_date: date
+    protocol_number: str = Field(min_length=1, max_length=100)
+    protocol_date: date
+
+
 def model_dict(obj):
     result = {c.name: getattr(obj, c.name) for c in obj.__table__.columns}
     # SQLite хранит UTC без суффикса timezone; в JSON возвращаем явный UTC.
@@ -420,6 +428,18 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None):
         obj.enrolled_at = datetime.combine(body.enrolled_at, datetime.min.time(), timezone.utc)
         obj.source = {**obj.source, "enrollment_order": body.order_number}
         return model_dict(obj)
+
+    @app.get("/reports/enrollment-orders", dependencies=private)
+    def enrollment_orders(year: int = Query(ge=2000, le=2100), s=Depends(session)):
+        from .enrollment_report import registered_order_numbers
+        return registered_order_numbers(s, year)
+
+    @app.post("/reports/enrollment-order", dependencies=private)
+    def enrollment_order(body: EnrollmentReportData, s=Depends(session)):
+        from .enrollment_report import enrollment_document
+        content = enrollment_document(s, **body.model_dump())
+        return Response(content, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        headers={"Content-Disposition": 'attachment; filename="enrollment-order.docx"'})
 
     @app.get("/reports/statistics", dependencies=private)
     def stats(year: int, s=Depends(session)):

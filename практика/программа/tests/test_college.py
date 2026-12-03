@@ -45,3 +45,29 @@ def test_college_workflow(tmp_path):
             "applicant": {"number": "000900023", "surname": "Волкова", "first_name": "Анна"},
             "application": manual,
         }).status_code == 201
+
+
+def test_registered_enrollment_order_document(tmp_path, monkeypatch):
+    from admissions import practice_demo
+
+    url = f"sqlite:///{tmp_path}/practice.sqlite3"
+    monkeypatch.setattr(practice_demo, "URL", url)
+    practice_demo.seed()
+    app = create_app(url, jwt_secret="college-report-key-" * 4)
+    request = {"year": 2026, "order_number": "ПК-ДЕМО-01", "order_date": "2026-08-20",
+               "protocol_number": "9", "protocol_date": "2026-08-18"}
+    with TestClient(app, client=("127.0.0.1", 12345)) as client:
+        assert client.post("/reports/enrollment-order", json=request).status_code == 401
+        token = client.post("/auth/token", data={"username": practice_demo.LOGIN,
+                                                "password": practice_demo.PASSWORD}).json()["access_token"]
+        client.headers["Authorization"] = f"Bearer {token}"
+        assert client.get("/reports/enrollment-orders?year=2026").json() == ["ПК-ДЕМО-01"]
+        assert client.post("/reports/enrollment-order", json={**request, "order_number": "Нет"}).status_code == 404
+        response = client.post("/reports/enrollment-order", json=request)
+        assert response.status_code == 200
+        document = Document(BytesIO(response.content))
+        paragraphs = "\n".join(p.text for p in document.paragraphs)
+        assert "ПРИКАЗЫВАЮ" in paragraphs and "ПК-ДЕМО-01 от 20.08.2026" in paragraphs
+        assert "01.09.2026" in paragraphs and "Итого по приложению: 1" in paragraphs
+        assert [c.text for c in document.tables[0].rows[1].cells] == ["1", "ЕПГУ 000900008", "4,79"]
+        assert client.get("/applicants/000900008").json()["applications"][0]["status"] == "enrolled"

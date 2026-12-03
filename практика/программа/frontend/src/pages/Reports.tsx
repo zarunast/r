@@ -8,7 +8,7 @@ import {
   FileSpreadsheet,
   Users,
 } from "lucide-react";
-import { useLoad, useStore } from "../store";
+import { jsonBody, useLoad, useStore } from "../store";
 import {
   numberFormat,
   params,
@@ -24,6 +24,7 @@ import {
   ErrorState,
   Modal,
   PageHeading,
+  SaveButton,
 } from "../components/ui";
 import { GroupPicker } from "../components/GroupPicker";
 import { csvFile } from "./Rankings";
@@ -34,6 +35,7 @@ export function Reports() {
     `/reports/statistics?year=${year}`,
   );
   const [report, setReport] = useState<"ranking" | "1c" | null>(null);
+  const [orderOpen, setOrderOpen] = useState(false);
   const groups = useLoad<Group[]>(`/catalog/groups?year=${year}`);
   const exportStats = () => {
     if (!data) return;
@@ -77,6 +79,15 @@ export function Reports() {
         }
       },
       color: "green",
+    },
+    {
+      title: "Приказ о зачислении",
+      description:
+        "Проект приказа и приложения по зарегистрированным зачислениям",
+      icon: FileSpreadsheet,
+      type: "Word",
+      action: () => setOrderOpen(true),
+      color: "blue",
     },
     {
       title: "Пакет данных для 1С",
@@ -266,6 +277,9 @@ export function Reports() {
           формируются из рабочей базы после входа.
         </p>
       )}
+      {orderOpen && (
+        <EnrollmentOrderModal onClose={() => setOrderOpen(false)} />
+      )}
       {report && (
         <ReportModal
           kind={report}
@@ -274,6 +288,84 @@ export function Reports() {
         />
       )}
     </>
+  );
+}
+
+function EnrollmentOrderModal({ onClose }: { onClose: () => void }) {
+  const { year, demo, download, notify } = useStore();
+  const orders = useLoad<string[]>(
+    demo ? null : `/reports/enrollment-orders?year=${year}`,
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <Modal title="Проект приказа о зачислении" onClose={onClose}>
+      {demo ? (
+        <p>Войдите под учебной учётной записью для формирования приказа.</p>
+      ) : orders.loading ? (
+        <Busy />
+      ) : orders.error ? (
+        <ErrorState error={orders.error} />
+      ) : !orders.data?.length ? (
+        <p>
+          В этом году нет зарегистрированных зачислений СПО с номером приказа.
+        </p>
+      ) : (
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const fields = Object.fromEntries(
+              new FormData(event.currentTarget),
+            );
+            setBusy(true);
+            setError("");
+            try {
+              await download(
+                "/reports/enrollment-order",
+                "Приказ о зачислении.docx",
+                jsonBody({ year, ...fields }),
+              );
+              notify("Проект приказа сформирован");
+            } catch (failure) {
+              setError((failure as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <div className="form-grid">
+            <label className="field">
+              Номер приказа
+              <select name="order_number" required>
+                {orders.data.map((number) => (
+                  <option key={number}>{number}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Дата приказа
+              <input name="order_date" type="date" required />
+            </label>
+            <label className="field">
+              Номер протокола
+              <input name="protocol_number" required maxLength={100} />
+            </label>
+            <label className="field">
+              Дата протокола
+              <input name="protocol_date" type="date" required />
+            </label>
+          </div>
+          <p className="form-hint">
+            Документ включает зачисленных с этим номером приказа. Формирование
+            сохраняет текущие статусы заявлений.
+          </p>
+          {error && <ErrorState error={error} />}
+          <div className="modal-footer">
+            <SaveButton busy={busy} label="Скачать проект Word" />
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 }
 

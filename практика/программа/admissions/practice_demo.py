@@ -1,4 +1,6 @@
 """Вымышленные данные для автономного учебного стенда."""
+from datetime import datetime, timezone
+
 from sqlalchemy import select
 
 from .db import Database
@@ -31,6 +33,7 @@ def seed():
                 ("Соколова", "Вера", 432, 0, "paid"),
                 ("Крылов", "Максим", 480, 1, "general"),
                 ("Андреева", "Ольга", 416, 1, "paid"),
+                ("Романова", "Елена", 479, 1, "general"),
             )
             for index, (surname, name, grade, direction, quota) in enumerate(records, 1):
                 number = f"0009000{index:02}"
@@ -45,6 +48,10 @@ def seed():
                 app = Application(**group, applicant_number=number, consent=True, total_score=grade,
                                   source={"Средний балл аттестата": str(grade / 100),
                                           "Дата получения документов": moscow_today().isoformat()})
+                if index == 8:
+                    app.status = "enrolled"
+                    app.enrolled_at = datetime(2026, 9, 1, tzinfo=timezone.utc)
+                    app.source = {**app.source, "enrollment_order": "ПК-ДЕМО-01"}
                 session.add(app)
                 if not session.scalar(select(SeatPlan.id).filter_by(**group)):
                     session.add(SeatPlan(**group, seats=2))
