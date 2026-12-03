@@ -13,6 +13,7 @@ import {
   numberFormat,
   params,
   quotaLabels,
+  statusLabels,
   type Group,
   type Statistics,
 } from "../types";
@@ -154,6 +155,28 @@ export function Reports() {
                 <small>По внесённым приказам о зачислении</small>
               </div>
             </div>
+            <section
+              className="panel"
+              aria-label="Диаграмма распределения заявлений"
+            >
+              <div className="panel-heading">
+                <h3>Заявления по статусам</h3>
+              </div>
+              <ul className="report-status-bars">
+                {Object.entries(data.statuses).map(([status, count]) => (
+                  <li key={status}>
+                    <span>{statusLabels[status] ?? status}</span>
+                    <meter
+                      min={0}
+                      max={Math.max(1, data.applications)}
+                      value={count}
+                      aria-label={statusLabels[status] ?? status}
+                    />
+                    <strong>{numberFormat(count)}</strong>
+                  </li>
+                ))}
+              </ul>
+            </section>
             <section className="panel">
               <div className="panel-heading">
                 <div>
