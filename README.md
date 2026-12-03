@@ -302,3 +302,23 @@ python -m admissions invite-user --role operator
 ```
 
 Замените `operator` на `editor` для редактора или на `examiner` для проверяющего. Код действует 24 часа и используется один раз. В окне входа сотрудник нажимает **Создать учётную запись**, выбирает соответствующую роль и вводит код. Регистрация доступна из разрешённых сетей внутреннего портала.
+
+## Единый портал Вуз и СПО
+
+На Windows запустите `start-unified.cmd` из корня проекта и откройте http://127.0.0.1:8003/. На общем экране можно перейти ко входу или регистрации в оба контура. Скрипт собирает обе версии и запускает их на одном сервере. Публичный сайт абитуриента доступен по `/abiturient/`.
+
+- **Вуз** — `/vuz#/login`. Для учебной базы используйте `demo-secretary` и пароль `Bgtu-Demo-2026!`.
+- **СПО** — `/spo/#/login`. Для учебной базы используйте `practice-secretary` и пароль `Practice-2026!BGTU`.
+
+Базы, права и сессии двух контуров независимы. В вузе при регистрации можно выбрать одну из трёх служебных ролей. В СПО доступна роль сотрудника приёмной комиссии. Код выдается на выбранный контур, действует 24 часа и используется один раз.
+
+Из корня проекта в PowerShell выдайте код для демонстрационной базы того контура, в котором регистрируется сотрудник:
+
+```powershell
+$env:DATABASE_URL = 'sqlite:///data/presentation.sqlite3'
+.\.venv\Scripts\python.exe -m admissions invite-user --role operator
+$env:SPO_DATABASE_URL = 'sqlite:///практика/программа/data/practice-demo.sqlite3'
+.\.venv\Scripts\python.exe -m admissions.unified invite-spo
+```
+
+Для запуска с рабочими базами соберите вуз командой `npm --prefix frontend run build` и колледж командой `npm --prefix "практика/программа/frontend" run build -- --base=/spo/ --outDir dist-unified`. Укажите `DATABASE_URL`, `SPO_DATABASE_URL` и `JWT_SECRET`, затем запустите `python -m uvicorn admissions.unified:create_app --factory --host 127.0.0.1 --port 8003 --no-proxy-headers`. Те же строки подключения используются при выдаче приглашений. Никакого копирования записей между базами не требуется.

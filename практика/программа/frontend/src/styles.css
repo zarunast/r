@@ -3525,3 +3525,8 @@ tbody tr:hover {
   width: 100%;
   accent-color: var(--blue);
 }
+
+.login-mode {
+  width: 100%;
+  margin-top: 0.75rem;
+}

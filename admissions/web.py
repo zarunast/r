@@ -151,6 +151,7 @@ def attach_web(app, db, session, staff, local_only):
     if (dist / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="web-assets")
 
+        @app.get("/vuz", include_in_schema=False, dependencies=[Depends(local_only)])
         @app.get("/", include_in_schema=False, dependencies=[Depends(local_only)])
         def site():
             return FileResponse(dist / "index.html")

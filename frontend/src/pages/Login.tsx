@@ -15,8 +15,17 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [visible, setVisible] = useState(false);
-  const [registering, setRegistering] = useState(false);
+  const [registering, setRegistering] = useState(
+    () => new URLSearchParams(location.search).get("mode") === "register",
+  );
   const [registeredLogin, setRegisteredLogin] = useState("");
+  function showRegistration(value: boolean) {
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set("mode", "register");
+    else url.searchParams.delete("mode");
+    window.history.replaceState(window.history.state, "", url);
+    setRegistering(value);
+  }
   return (
     <div className="login-page">
       <div className="login-visual">
@@ -66,6 +75,12 @@ export function Login() {
           <ArrowLeft size={16} />
           Вернуться к демо
         </a>
+        {(location.pathname === "/vuz" ||
+          import.meta.env.BASE_URL === "/spo/") && (
+          <a className="login-back" href="/">
+            Выбрать Вуз или СПО
+          </a>
+        )}
         <div className="login-form-wrap">
           <span className="login-lock">
             <LockKeyhole size={24} />
@@ -83,7 +98,7 @@ export function Login() {
                 if (registering) {
                   await registerStaff(f);
                   setRegisteredLogin(String(f.get("username")).trim());
-                  setRegistering(false);
+                  showRegistration(false);
                   setVisible(false);
                   notify("Учётная запись создана. Войдите с новым паролем.");
                   return;
@@ -194,7 +209,7 @@ export function Login() {
             type="button"
             disabled={busy}
             onClick={() => {
-              setRegistering(!registering);
+              showRegistration(!registering);
               setError("");
               setVisible(false);
             }}

@@ -8,7 +8,9 @@ import {
   type ReactNode,
 } from "react";
 import { publicDemo } from "./demo";
-const base = import.meta.env.DEV ? "/api" : "";
+const base = import.meta.env.DEV
+  ? "/api"
+  : import.meta.env.BASE_URL.replace(/\/$/, "");
 type PortalContext = {
   year: number;
   setYear: (year: number) => void;

@@ -10,7 +10,11 @@ import {
 import { demoRequest, demoUser } from "./demo";
 import type { User } from "./types";
 
-const API_BASE = import.meta.env.DEV ? "/api" : "";
+const API_BASE = import.meta.env.DEV
+  ? "/api"
+  : import.meta.env.BASE_URL.replace(/\/$/, "");
+const datesStorageKey =
+  API_BASE === "/spo" ? "spo-campaign-dates" : "bgtu-campaign-dates";
 type Notice = { id: number; message: string; kind: "success" | "error" };
 type CampaignDates = { change: string; payment: string };
 type Context = {
@@ -48,6 +52,19 @@ async function responseError(response: Response) {
   return `Не удалось выполнить запрос (${response.status})`;
 }
 
+export async function registerStaff(fields: FormData) {
+  const { password_confirmation: confirmation, ...account } =
+    Object.fromEntries(fields);
+  if (account.password !== confirmation) throw new Error("Пароли не совпадают");
+  const response = await fetch(API_BASE + "/auth/register", {
+    ...jsonBody(account),
+    headers: { "Content-Type": "application/json" },
+  }).catch(() => {
+    throw new Error("Сервер недоступен. Проверьте запуск Python API.");
+  });
+  if (!response.ok) throw new Error(await responseError(response));
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User>(demoUser);
@@ -55,9 +72,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [savedDates, saveDates] = useState<Record<string, CampaignDates>>(
     () => {
       try {
-        const value = JSON.parse(
-          localStorage.getItem("bgtu-campaign-dates") || "{}",
-        );
+        const value = JSON.parse(localStorage.getItem(datesStorageKey) || "{}");
         return value && typeof value === "object" && !Array.isArray(value)
           ? value
           : {};
@@ -85,7 +100,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           },
         };
         try {
-          localStorage.setItem("bgtu-campaign-dates", JSON.stringify(next));
+          localStorage.setItem(datesStorageKey, JSON.stringify(next));
         } catch {
           /* Настройки сохранятся до закрытия вкладки. */
         }

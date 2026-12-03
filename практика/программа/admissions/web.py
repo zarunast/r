@@ -20,7 +20,7 @@ def record_activity(session, request):
     actor = getattr(request.state, "actor", None)
     if request.method not in {"POST", "PATCH", "PUT", "DELETE"} or not actor:
         return
-    path = request.url.path
+    path = request.url.path.removeprefix(request.scope.get("root_path", ""))
     if path.startswith("/imports/epgu"):
         action, target = "Импортирована выгрузка ЕПГУ", "Реестр абитуриентов"
     elif path.startswith("/imports/payments"):
@@ -44,7 +44,7 @@ def record_activity(session, request):
     session.add(ActivityEvent(actor=actor, action=action, object=target))
 
 
-def attach_web(app, db, session, staff):
+def attach_web(app, db, session, staff, frontend_dist=None):
     private = [Depends(staff)]
 
     @app.get("/auth/me", dependencies=private)
@@ -135,7 +135,7 @@ def attach_web(app, db, session, staff):
                     "stage": c.stage, "paid": c.paid, "created_at": utc(c.created_at)} for c, a, p in rows]}
 
     # Hash-навигация SPA не требует перехватывать неизвестные API-маршруты.
-    dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+    dist = Path(frontend_dist) if frontend_dist else Path(__file__).resolve().parent.parent / "frontend" / "dist"
     if (dist / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="web-assets")
 

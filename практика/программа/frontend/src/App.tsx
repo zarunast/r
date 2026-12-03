@@ -183,6 +183,12 @@ export default function App() {
                 <small>Колледж БГТУ · {year}</small>
               </span>
             </a>
+            {(location.pathname === "/vuz" ||
+              import.meta.env.BASE_URL === "/spo/") && (
+              <a className="demo-connect" href="/">
+                Выбрать Вуз или СПО
+              </a>
+            )}
             <div className="nav-section-label">Рабочее пространство</div>
             <nav aria-label="Основная навигация">
               {navigation.map(({ id, label, icon: Icon }) => (

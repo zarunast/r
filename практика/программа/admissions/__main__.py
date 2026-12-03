@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .db import Database
 from .importer import import_epgu
-from .security import add_user
+from .security import add_user, issue_invitation
 from .services import backup_database
 
 
@@ -18,6 +18,7 @@ def main():
     commands.add_parser("practice-demo", help="Заполнить отдельную демонстрационную базу")
     user = commands.add_parser("create-user")
     user.add_argument("login")
+    commands.add_parser("invite-user", help="Выдать одноразовый код регистрации")
     importer = commands.add_parser("import-epgu")
     importer.add_argument("file", type=Path)
     importer.add_argument("--year", type=int, required=True)
@@ -41,6 +42,10 @@ def main():
             with db.uow() as session:
                 add_user(session, args.login, password)
             print("Пользователь создан")
+        elif args.command == "invite-user":
+            with db.uow() as session:
+                code = issue_invitation(session, "operator")
+            print(code)
         elif args.command == "import-epgu":
             report = import_epgu(db, args.file, args.year, args.sheet)
             print(json.dumps(report.as_dict(), ensure_ascii=False, indent=2))

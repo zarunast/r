@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Приёмная комиссия БГТУ · Выбор контура</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; min-height: 100vh; display: grid; align-items: center; padding: 28px; color: #17283f; background: #edf4fe; font: 16px/1.5 system-ui, sans-serif }
+    main { width: min(800px, 100%); margin: auto }
+    header { margin-bottom: 26px }
+    h1 { font-size: clamp(30px,5vw,47px); line-height: 1.15; margin: 0 0 10px }
+    h2 { font-size: 24px; margin: 0 }
+    p { margin: 8px 0 18px; color: #44566e }
+    .choices { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,285px),1fr)); gap: 18px }
+    article { display: flex; flex-direction: column; border: 1px solid #cbd9ee; background: white; border-radius: 16px; padding: 24px; }
+    article p { flex: 1 }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px }
+    a { color: #17439d; font-weight: 650; }
+    .primary { background: #245cdb; color: #fff; padding: 9px 16px; border-radius: 8px; text-decoration: none }
+    a:focus-visible { outline: 3px solid #1e50cb; outline-offset: 4px }
+    footer { margin-top: 24px }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Приёмная комиссия БГТУ</h1>
+      <p>Выберите, с какой приёмной кампанией вы работаете.</p>
+    </header>
+    <div class="choices">
+      <article>
+        <h2>Вуз</h2>
+        <p>Приём на программы высшего образования БГТУ.</p>
+        <div class="actions">
+          <a class="primary" href="/vuz#/login" aria-label="Войти в АИС Вуз">Войти</a>
+          <a href="/vuz?mode=register#/login" aria-label="Регистрация в АИС Вуз">Регистрация</a>
+        </div>
+      </article>
+      <article>
+        <h2>СПО</h2>
+        <p>Приём в Политехнический колледж БГТУ.</p>
+        <div class="actions">
+          <a class="primary" href="/spo/#/login" aria-label="Войти в АИС СПО">Войти</a>
+          <a href="/spo/?mode=register#/login" aria-label="Регистрация в АИС СПО">Регистрация</a>
+        </div>
+      </article>
+    </div>
+    <footer><a href="/abiturient/">Публичный сайт абитуриента</a></footer>
+  </main>
+</body>
+</html>

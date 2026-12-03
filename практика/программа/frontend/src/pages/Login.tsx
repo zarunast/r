@@ -7,7 +7,7 @@ import {
   LockKeyhole,
   ShieldCheck,
 } from "lucide-react";
-import { useStore } from "../store";
+import { registerStaff, useStore } from "../store";
 import { ErrorState } from "../components/ui";
 
 export function Login() {
@@ -15,6 +15,17 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [visible, setVisible] = useState(false);
+  const [registering, setRegistering] = useState(
+    () => new URLSearchParams(location.search).get("mode") === "register",
+  );
+  const [registeredLogin, setRegisteredLogin] = useState("");
+  function showRegistration(value: boolean) {
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set("mode", "register");
+    else url.searchParams.delete("mode");
+    window.history.replaceState(window.history.state, "", url);
+    setRegistering(value);
+  }
   return (
     <div className="login-page">
       <div className="login-visual">
@@ -56,7 +67,7 @@ export function Login() {
         </div>
         <div className="login-visual-footer">
           <ShieldCheck size={16} />
-          Приёмная комиссия Политехнического колледжа БГТУ
+          Защищённая внутренняя система БГТУ
         </div>
       </div>
       <main className="login-main">
@@ -64,19 +75,34 @@ export function Login() {
           <ArrowLeft size={16} />
           Вернуться к демо
         </a>
+        {(location.pathname === "/vuz" ||
+          import.meta.env.BASE_URL === "/spo/") && (
+          <a className="login-back" href="/">
+            Выбрать Вуз или СПО
+          </a>
+        )}
         <div className="login-form-wrap">
           <span className="login-lock">
             <LockKeyhole size={24} />
           </span>
-          <h2>Добро пожаловать</h2>
-          <p>Войдите в рабочее пространство приёмной комиссии</p>
+          <h2>{registering ? "Регистрация сотрудника" : "Вход в систему"}</h2>
+
           <form
+            key={String(registering)}
             onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               setBusy(true);
               setError("");
               try {
+                if (registering) {
+                  await registerStaff(f);
+                  setRegisteredLogin(String(f.get("username")).trim());
+                  showRegistration(false);
+                  setVisible(false);
+                  notify("Учётная запись создана. Войдите с новым паролем.");
+                  return;
+                }
                 await login(
                   String(f.get("username")),
                   String(f.get("password")),
@@ -97,6 +123,8 @@ export function Login() {
                 placeholder="Введите логин"
                 required
                 autoComplete="username"
+                maxLength={100}
+                defaultValue={registeredLogin}
                 autoFocus
               />
             </label>
@@ -108,7 +136,10 @@ export function Login() {
                   type={visible ? "text" : "password"}
                   placeholder="Введите пароль"
                   required
-                  autoComplete="current-password"
+                  autoComplete={
+                    registering ? "new-password" : "current-password"
+                  }
+                  minLength={registering ? 10 : undefined}
                 />
                 <button
                   type="button"
@@ -120,20 +151,72 @@ export function Login() {
                 </button>
               </span>
             </label>
+            {registering && (
+              <>
+                <label className="field">
+                  Повторите пароль
+                  <input
+                    name="password_confirmation"
+                    type={visible ? "text" : "password"}
+                    autoComplete="new-password"
+                    minLength={10}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  Роль
+                  <select name="role" defaultValue="operator">
+                    <option value="operator">
+                      Сотрудник приёмной комиссии
+                    </option>
+                  </select>
+                </label>
+                <label className="field">
+                  Код приглашения
+                  <input
+                    name="invitation"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={128}
+                    required
+                  />
+                </label>
+              </>
+            )}
             {error && <ErrorState error={error} />}
             <button
               className="button primary login-submit"
               type="submit"
               disabled={busy}
             >
-              {busy ? "Входим…" : "Войти в систему"}
+              {registering
+                ? busy
+                  ? "Создаём…"
+                  : "Зарегистрироваться"
+                : busy
+                  ? "Входим…"
+                  : "Войти в систему"}
               <ArrowRight size={18} />
             </button>
           </form>
+          <button
+            className="button login-mode"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              showRegistration(!registering);
+              setError("");
+              setVisible(false);
+            }}
+          >
+            {registering ? "Вернуться ко входу" : "Создать учётную запись"}
+          </button>
           <div className="login-support">
             <ShieldCheck size={17} />
             <p>
-              Доступ предоставляется администратором БГТУ.
+              {registering
+                ? "Одноразовый код приглашения выдаёт администратор БГТУ."
+                : "Доступ предоставляется администратором БГТУ."}
               <br />
               Для входа подключитесь к локальной сети университета.
             </p>

@@ -274,7 +274,7 @@ export default function Portal() {
             <ShieldCheck size={13} />
             Персональные данные в открытых списках не публикуются
           </span>
-          <a href="/#/login">
+          <a href={import.meta.env.BASE_URL + "#/login"}>
             Вход для сотрудников
             <ArrowUpRight size={12} />
           </a>

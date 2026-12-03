@@ -18,8 +18,8 @@ DIRECTIONS = (
 )
 
 
-def seed():
-    db = Database(URL)
+def seed(url=None):
+    db = Database(url or URL)
     db.create_schema()
     try:
         with db.uow() as session:

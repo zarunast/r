@@ -18,12 +18,20 @@ from .college import campaign_name, certificate_points, display_score, is_colleg
 from .db import Database
 from .importer import import_epgu
 from .models import Applicant, Application, Call, Contract, ContractEvent, Quota, SeatPlan, User, now
-from .security import authenticate, decode_token, token_for
+from .security import authenticate, decode_token, register_staff, token_for
 from . import services as svc
 
 
 class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class StaffRegistration(Input):
+    username: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=10, max_length=72)
+    role: Literal["operator"]
+    invitation: str = Field(min_length=1, max_length=128)
+
 
 
 class ApplicantData(Input):
@@ -151,7 +159,7 @@ def upload_path(file, suffix, limit=25 * 1024 * 1024):
         yield path
 
 
-def create_app(database_url=None, jwt_secret=None, internal_networks=None):
+def create_app(database_url=None, jwt_secret=None, internal_networks=None, frontend_dist=None):
     secret = jwt_secret or os.environ.get("JWT_SECRET", "")
     if len(secret.encode()) < 32:
         raise RuntimeError("Задайте JWT_SECRET длиной не менее 32 байт")
@@ -219,6 +227,11 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None):
     def health(s=Depends(session)):
         s.execute(select(1))
         return {"status": "ok"}
+
+    @app.post("/auth/register", dependencies=[Depends(local_only)], status_code=201)
+    def register_account(body: StaffRegistration, s=Depends(session)):
+        register_staff(s, body.username, body.password, body.role, body.invitation)
+        return {"created": True}
 
     @app.post("/auth/token", dependencies=[Depends(local_only)])
     def login(form: OAuth2PasswordRequestForm = Depends(), s=Depends(session)):
@@ -466,7 +479,7 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None):
         return Response(svc.export_1c(s, year, format), media_type="application/json" if format == "json" else "application/xml")
 
     from .web import attach_web
-    attach_web(app, db, session, staff)
+    attach_web(app, db, session, staff, frontend_dist)
     from .portal import attach_portal
     attach_portal(app, session)
     return app
