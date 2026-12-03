@@ -15,6 +15,7 @@ if not exist "frontend\dist\index.html" (
     call npm.cmd --prefix frontend run build || goto failed
 )
 .venv\Scripts\python.exe -m admissions practice-demo || goto failed
+if /i not "%~1"=="--open" call "%~dp0create-practice-shortcut.cmd" --quiet
 set "DATABASE_URL=sqlite:///data/practice-demo.sqlite3"
 set "INTERNAL_NETWORKS=127.0.0.0/8,::1/128"
 for /f "delims=" %%s in ('.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"') do set "JWT_SECRET=%%s"
