@@ -296,6 +296,14 @@ export function RoleWorkspace() {
           Выйти
         </button>
       </header>
+      <details>
+        <summary>Справка по странице</summary>
+        <p>
+          {user.role_id === "editor"
+            ? "Выберите страницу сайта, измените её содержимое, проверьте предпросмотр и сохраните изменения."
+            : "Найдите поступающего по ФИО или номеру, укажите результаты по предметам и сохраните баллы."}
+        </p>
+      </details>
       {user.role_id === "editor" ? (
         <SiteEditor token={token} />
       ) : (

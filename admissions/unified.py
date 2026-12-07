@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 
 from starlette.applications import Starlette
-from starlette.responses import FileResponse
+from starlette.responses import FileResponse, PlainTextResponse
 from starlette.routing import Mount, Route
 
 from .api import create_app as university_app
@@ -40,10 +40,13 @@ def create_app():
     if len(secret) < 32:
         raise RuntimeError("Задайте JWT_SECRET длиной не менее 32 байт")
     # Полученные в разных контурах токены не должны открывать чужую базу.
-    university = university_app(jwt_secret=digest(secret, b"bgtu-vuz", sha256).hex())
+    local_registration = os.environ.get("LOCAL_DEMO_REGISTRATION") == "1"
+    university = university_app(jwt_secret=digest(secret, b"bgtu-vuz", sha256).hex(),
+                                local_registration=local_registration)
     college = college_module("api").create_app(
         database_url=college_database(),
         jwt_secret=digest(secret, b"bgtu-spo", sha256).hex(),
+        local_registration=local_registration,
         frontend_dist=COLLEGE / "frontend" / "dist-unified",
     )
 
@@ -57,7 +60,11 @@ def create_app():
     async def select_level(_request):
         return FileResponse(ROOT / "frontend" / "public" / "admission-level.html")
 
+    async def launch_status(_request):
+        return PlainTextResponse("bgtu-unified")
+
     return Starlette(routes=[
+        Route("/launch-status", launch_status),
         Route("/", select_level),
         Mount("/spo", app=college),
         Mount("/", app=university),

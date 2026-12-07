@@ -2440,17 +2440,17 @@ tbody tr:hover {
 }
 .login-support {
   border-top: 1px solid var(--border);
-  padding-top: 22px;
-  margin-top: 28px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #a2afc3;
+  padding-top: 16px;
+  margin-top: 22px;
+  color: #475569;
+  font-size: 13px;
+}
+.login-support summary {
+  cursor: pointer;
 }
 .login-support p {
-  font-size: 9px;
-  line-height: 1.9;
-  color: #9da7b7;
+  margin: 8px 0 0;
+  line-height: 1.5;
 }
 .login-main footer {
   font-size: 9px;

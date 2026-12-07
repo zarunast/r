@@ -16,7 +16,6 @@ import {
   LogOut,
   Menu,
   Phone,
-  ShieldCheck,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -41,6 +40,23 @@ import { Calls } from "./pages/Calls";
 import { Reports } from "./pages/Reports";
 import { Login } from "./pages/Login";
 import { RoleWorkspace } from "./pages/RoleWorkspace";
+
+const pageHelp: Record<string, string> = {
+  dashboard:
+    "Здесь видны заявления, оплаты, заполненность программ и недавние действия. Чтобы загрузить заявления, нажмите «Загрузить Excel» и выберите книгу ЕПГУ в формате XLSX.",
+  registry:
+    "Найдите абитуриента по ФИО или номеру ЕПГУ. Откройте карточку, чтобы посмотреть данные и заявления, изменить личные сведения. Кнопка «Добавить абитуриента» создаёт карточку с первым заявлением.",
+  contracts:
+    "Найдите договор по номеру или ФИО. Откройте его, чтобы скачать Word, изменить этап и проверить оплату. Оплаты можно сверить по книге Excel с номерами договоров.",
+  calls:
+    "Укажите сроки изменения направления и оплаты, затем откройте результат звонка и сохраните итог разговора. Очередь формируется за семь дней до срока.",
+  activity:
+    "Здесь отображаются последние операции сотрудников. Используйте журнал, чтобы проверить, что загрузка или изменение было зарегистрировано.",
+  rankings:
+    "Выберите группу и категорию. Проверьте баллы, приоритеты, согласия и число мест. Откройте карточку по имени или выгрузите список.",
+  reports:
+    "Скачайте конкурсные списки, статистику, ведомость бухгалтерии или пакет данных для 1С. Проект приказа формируется на странице «Рейтинги».",
+};
 
 const navigation: { id: Page; label: string; icon: LucideIcon }[] = [
   { id: "dashboard", label: "Главное", icon: LayoutDashboard },
@@ -288,6 +304,20 @@ function OperatorWorkspace() {
                 </label>
               </div>
               <div className="topbar-right">
+                {(location.pathname === "/vuz" ||
+                  import.meta.env.BASE_URL === "/spo/") && (
+                  <a className="button small" href="/">
+                    ВУЗ / СПО
+                  </a>
+                )}
+                <button
+                  className="icon-button"
+                  aria-label="Справка по странице"
+                  title="Справка по странице"
+                  onClick={() => setHelp(true)}
+                >
+                  <CircleHelp size={20} />
+                </button>
                 {demo && (
                   <a className="demo-label" href="#/login">
                     <FlaskConical size={12} />
@@ -446,46 +476,11 @@ function OperatorWorkspace() {
       )}
       {help && (
         <Modal
-          title="Помощь и поддержка"
-          subtitle="АИС Приёмная комиссия БГТУ"
+          title="Справка по странице"
+          subtitle={titles[route] || titles.dashboard}
           onClose={() => setHelp(false)}
         >
-          <div className="help-intro">
-            <ShieldCheck size={30} />
-            <p>
-              Ваше рабочее пространство для сопровождения приёмной кампании.
-            </p>
-          </div>
-          <div className="help-items">
-            <div>
-              <strong>Как загрузить заявления?</strong>
-              <p>
-                Нажмите «Загрузить Excel» на дашборде. Выберите выгрузку ЕПГУ в
-                формате XLSX. Для загрузки войдите в рабочую базу.
-              </p>
-            </div>
-            <div>
-              <strong>Где посмотреть место абитуриента?</strong>
-              <p>
-                Откройте «Рейтинги», выберите конкурсную группу и нужную
-                категорию. Карточка абитуриента открывается нажатием на имя.
-              </p>
-            </div>
-            <div>
-              <strong>Как подтвердить оплату?</strong>
-              <p>
-                В разделе «Договоры» нажмите «Загрузить оплаты» и выберите Excel
-                из бухгалтерии со столбцами «Номер договора» и «Оплачен».
-              </p>
-            </div>
-            <div>
-              <strong>Не получается войти?</strong>
-              <p>
-                Убедитесь, что подключены к сети БГТУ. Для получения или
-                восстановления доступа обратитесь к администратору университета.
-              </p>
-            </div>
-          </div>
+          <p>{pageHelp[route] || pageHelp.dashboard}</p>
           <div className="modal-footer">
             <button className="button primary" onClick={() => setHelp(false)}>
               Всё понятно

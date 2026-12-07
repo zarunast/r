@@ -16,7 +16,6 @@ import {
   LogOut,
   Menu,
   Phone,
-  ShieldCheck,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -40,6 +39,23 @@ import { Contracts } from "./pages/Contracts";
 import { Calls } from "./pages/Calls";
 import { Reports } from "./pages/Reports";
 import { Login } from "./pages/Login";
+
+const pageHelp: Record<string, string> = {
+  dashboard:
+    "Здесь видны заявления, оплаты, заполненность программ и недавние действия. Чтобы загрузить заявления, нажмите «Загрузить Excel» и выберите книгу ЕПГУ в формате XLSX.",
+  registry:
+    "Найдите абитуриента по ФИО или номеру ЕПГУ. Откройте карточку, чтобы посмотреть данные и заявления, изменить личные сведения. Кнопка «Добавить абитуриента» создаёт карточку с первым заявлением.",
+  contracts:
+    "Найдите договор по номеру или ФИО. Откройте его, чтобы скачать Word, изменить этап и проверить оплату. Оплаты можно сверить по книге Excel с номерами договоров.",
+  calls:
+    "Укажите сроки изменения направления и оплаты, затем откройте результат звонка и сохраните итог разговора. Очередь формируется за семь дней до срока. В журнале звонков доступны сохранённые результаты.",
+  activity:
+    "Здесь отображаются последние операции сотрудников. Используйте журнал, чтобы проверить, что загрузка или изменение было зарегистрировано.",
+  rankings:
+    "Выберите группу и категорию. Для СПО список строится по среднему баллу аттестата. Здесь можно посмотреть места, согласия и статусы, изменить план мест и выгрузить список.",
+  reports:
+    "Скачайте конкурсный список, статистику или ведомость оплат. Для проекта приказа выберите всех зачисленных СПО за год или один зарегистрированный приказ.",
+};
 
 const navigation: { id: Page; label: string; icon: LucideIcon }[] = [
   { id: "dashboard", label: "Главное", icon: LayoutDashboard },
@@ -278,6 +294,20 @@ export default function App() {
                 </label>
               </div>
               <div className="topbar-right">
+                {(location.pathname === "/vuz" ||
+                  import.meta.env.BASE_URL === "/spo/") && (
+                  <a className="button small" href="/">
+                    ВУЗ / СПО
+                  </a>
+                )}
+                <button
+                  className="icon-button"
+                  aria-label="Справка по странице"
+                  title="Справка по странице"
+                  onClick={() => setHelp(true)}
+                >
+                  <CircleHelp size={20} />
+                </button>
                 {demo && (
                   <a className="demo-label" href="#/login">
                     <FlaskConical size={12} />
@@ -436,41 +466,11 @@ export default function App() {
       )}
       {help && (
         <Modal
-          title="Помощь и поддержка"
-          subtitle="АИС Приёмная комиссия БГТУ"
+          title="Справка по странице"
+          subtitle={titles[route] || titles.dashboard}
           onClose={() => setHelp(false)}
         >
-          <div className="help-intro">
-            <ShieldCheck size={30} />
-            <p>
-              Ваше рабочее пространство для сопровождения приёмной кампании.
-            </p>
-          </div>
-          <div className="help-items">
-            <div>
-              <strong>{titles[route] ?? "Доступ к системе"}</strong>
-              <p>
-                {(
-                  {
-                    dashboard:
-                      "Загрузите книгу XLSX и проверьте сводку по выбранному году.",
-                    registry:
-                      "Найдите запись по ФИО или номеру ЕПГУ. В карточке доступны заявления и договоры.",
-                    rankings:
-                      "Выберите конкурсную группу и категорию. Задайте число мест и сверьте средние баллы.",
-                    contracts:
-                      "Для подтверждения оплаты загрузите XLSX со столбцами «Номер договора» и «Оплачен».",
-                    calls:
-                      "Укажите сроки кампании. Откройте запись в очереди и сохраните результат звонка.",
-                    reports:
-                      "Выберите год кампании и выгрузите статистику по группам.",
-                    activity:
-                      "Используйте журнал для проверки действий сотрудников.",
-                  } as Record<string, string>
-                )[route] ?? "Для доступа обратитесь к администратору."}
-              </p>
-            </div>
-          </div>
+          <p>{pageHelp[route] || pageHelp.dashboard}</p>
           <div className="modal-footer">
             <button className="button primary" onClick={() => setHelp(false)}>
               Всё понятно

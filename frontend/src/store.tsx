@@ -49,6 +49,14 @@ async function responseError(response: Response) {
   return `Не удалось выполнить запрос (${response.status})`;
 }
 
+export async function registrationOptions(): Promise<{
+  requires_invitation: boolean;
+}> {
+  const response = await fetch(API_BASE + "/auth/registration");
+  if (!response.ok) throw new Error(await responseError(response));
+  return response.json();
+}
+
 export async function registerStaff(fields: FormData) {
   const { password_confirmation: confirmation, ...account } =
     Object.fromEntries(fields);

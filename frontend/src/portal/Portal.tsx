@@ -54,6 +54,19 @@ function UniversityMark({ inverse = false }: { inverse?: boolean }) {
   );
 }
 
+const sectionHelp: Record<string, string> = {
+  home: "Выберите раздел в меню, чтобы посмотреть программы, условия поступления и конкурсные списки.",
+  programs:
+    "Используйте поиск и фильтр уровня образования, чтобы найти нужную программу.",
+  ratings:
+    "Выберите конкурсную группу и категорию. Для поиска своей строки используйте номер ЕПГУ.",
+  steps:
+    "Откройте нужный этап, чтобы узнать порядок подачи документов и зачисления.",
+  faq: "Откройте вопрос из списка или воспользуйтесь помощником приёмной комиссии.",
+  search: "Введите номер ЕПГУ целиком, включая нули в начале.",
+  contacts: "Здесь доступны ссылки и контакты приёмной комиссии.",
+};
+
 export default function Portal() {
   const { api, demo, setDemo, year, setYear } = usePortal();
   const [menu, setMenu] = useState(false);
@@ -189,6 +202,10 @@ export default function Portal() {
           </a>
         </div>
       </nav>
+      <details className="p-container">
+        <summary>Справка по разделу</summary>
+        <p>{sectionHelp[active] ?? sectionHelp.home}</p>
+      </details>
       {demo && (
         <div className="p-demo-bar">
           <div className="p-container">

@@ -18,7 +18,7 @@ from .college import campaign_name, certificate_points, display_score, is_colleg
 from .db import Database
 from .importer import import_epgu
 from .models import Applicant, Application, Call, Contract, ContractEvent, Quota, SeatPlan, User, now
-from .security import authenticate, decode_token, register_staff, token_for
+from .security import authenticate, decode_token, register_staff, token_for, add_user
 from . import services as svc
 
 
@@ -30,7 +30,7 @@ class StaffRegistration(Input):
     username: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=10, max_length=72)
     role: Literal["operator"]
-    invitation: str = Field(min_length=1, max_length=128)
+    invitation: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 
@@ -160,7 +160,7 @@ def upload_path(file, suffix, limit=25 * 1024 * 1024):
         yield path
 
 
-def create_app(database_url=None, jwt_secret=None, internal_networks=None, frontend_dist=None):
+def create_app(database_url=None, jwt_secret=None, internal_networks=None, frontend_dist=None, *, local_registration=False):
     secret = jwt_secret or os.environ.get("JWT_SECRET", "")
     if len(secret.encode()) < 32:
         raise RuntimeError("Задайте JWT_SECRET длиной не менее 32 байт")
@@ -229,9 +229,21 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, front
         s.execute(select(1))
         return {"status": "ok"}
 
+    def register_without_code(request: Request):
+        return local_registration and ipaddress.ip_address(request.client.host).is_loopback
+
+    @app.get("/auth/registration", dependencies=[Depends(local_only)])
+    def registration_options(request: Request):
+        return {"requires_invitation": not register_without_code(request)}
+
     @app.post("/auth/register", dependencies=[Depends(local_only)], status_code=201)
-    def register_account(body: StaffRegistration, s=Depends(session)):
-        register_staff(s, body.username, body.password, body.role, body.invitation)
+    def register_account(body: StaffRegistration, request: Request, s=Depends(session)):
+        if body.invitation is None and register_without_code(request):
+            add_user(s, body.username, body.password)
+        elif body.invitation is not None:
+            register_staff(s, body.username, body.password, body.role, body.invitation)
+        else:
+            raise ValueError("Введите код приглашения")
         return {"created": True}
 
     @app.post("/auth/token", dependencies=[Depends(local_only)])

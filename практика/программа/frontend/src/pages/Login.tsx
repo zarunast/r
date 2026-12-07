@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,7 +7,7 @@ import {
   LockKeyhole,
   ShieldCheck,
 } from "lucide-react";
-import { registerStaff, useStore } from "../store";
+import { registrationOptions, registerStaff, useStore } from "../store";
 import { ErrorState } from "../components/ui";
 
 export function Login() {
@@ -19,6 +19,23 @@ export function Login() {
     () => new URLSearchParams(location.search).get("mode") === "register",
   );
   const [registeredLogin, setRegisteredLogin] = useState("");
+  const [requiresInvitation, setRequiresInvitation] = useState<boolean | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!registering) return;
+    let active = true;
+    registrationOptions()
+      .then((options) => {
+        if (active) setRequiresInvitation(options.requires_invitation);
+      })
+      .catch((failure) => {
+        if (active) setError(failure.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [registering]);
   function showRegistration(value: boolean) {
     const url = new URL(window.location.href);
     if (value) url.searchParams.set("mode", "register");
@@ -78,7 +95,7 @@ export function Login() {
         {(location.pathname === "/vuz" ||
           import.meta.env.BASE_URL === "/spo/") && (
           <a className="login-back" href="/">
-            Выбрать Вуз или СПО
+            Выбрать ВУЗ или СПО
           </a>
         )}
         <div className="login-form-wrap">
@@ -171,23 +188,25 @@ export function Login() {
                     </option>
                   </select>
                 </label>
-                <label className="field">
-                  Код приглашения
-                  <input
-                    name="invitation"
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={128}
-                    required
-                  />
-                </label>
+                {requiresInvitation && (
+                  <label className="field">
+                    Код приглашения
+                    <input
+                      name="invitation"
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={128}
+                      required
+                    />
+                  </label>
+                )}
               </>
             )}
             {error && <ErrorState error={error} />}
             <button
               className="button primary login-submit"
               type="submit"
-              disabled={busy}
+              disabled={busy || (registering && requiresInvitation === null)}
             >
               {registering
                 ? busy
@@ -211,11 +230,21 @@ export function Login() {
           >
             {registering ? "Вернуться ко входу" : "Создать учётную запись"}
           </button>
+          <details className="login-support">
+            <summary>Справка по странице</summary>
+            <p>
+              {registering
+                ? "Выберите роль, укажите логин и повторите пароль. После создания учётной записи вернитесь ко входу."
+                : "Введите логин и пароль выбранного контура. При первом входе воспользуйтесь кнопкой «Создать учётную запись»."}
+            </p>
+          </details>
           <div className="login-support">
             <ShieldCheck size={17} />
             <p>
               {registering
-                ? "Одноразовый код приглашения выдаёт администратор БГТУ."
+                ? requiresInvitation
+                  ? "Одноразовый код приглашения выдаёт администратор БГТУ."
+                  : "Введите логин, придумайте пароль от 10 символов и повторите его."
                 : "Доступ предоставляется администратором БГТУ."}
               <br />
               Для входа подключитесь к локальной сети университета.
