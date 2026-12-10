@@ -69,7 +69,7 @@ def test_registered_enrollment_order_document(tmp_path, monkeypatch):
         paragraphs = "\n".join(p.text for p in document.paragraphs)
         assert "ПРИКАЗЫВАЮ" in paragraphs and "ПК-ДЕМО-01 от 20.08.2026" in paragraphs
         assert "01.09.2026" in paragraphs and "Итого по приложению: 1" in paragraphs
-        assert [c.text for c in document.tables[0].rows[1].cells] == ["1", "ЕПГУ 000900008", "4,79"]
+        assert [c.text for c in document.tables[0].rows[1].cells] == ["1.", "ЕПГУ 000900008", "4,7900"]
         assert client.get("/applicants/000900008").json()["applications"][0]["status"] == "enrolled"
 
         all_orders = client.post("/reports/enrollment-order", json={
