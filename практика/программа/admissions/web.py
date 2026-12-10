@@ -49,7 +49,9 @@ def attach_web(app, db, session, staff, frontend_dist=None):
 
     @app.get("/auth/me", dependencies=private)
     def me(user=Depends(staff)):
-        return {"id": user.id, "login": user.login, "display_name": user.login, "role": "Сотрудник приёмной комиссии"}
+        return {"id": user.id, "login": user.login, "display_name": user.login,
+                "role": "Сотрудник приёмной комиссии",
+                "practice_demo": Path(db.engine.url.database or "").name == "practice-demo.sqlite3"}
 
     @app.get("/dashboard", dependencies=private)
     def dashboard(year: int = Query(ge=2000, le=2100), s=Depends(session)):

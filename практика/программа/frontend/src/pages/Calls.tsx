@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CalendarDays, MessageSquare, Phone, PhoneCall } from "lucide-react";
 import { demoDate } from "../demo";
-import { jsonBody, useLoad, useStore } from "../store";
+import { jsonBody, practiceCallDates, useLoad, useStore } from "../store";
 import { callLabels, params, type CallItem } from "../types";
 import {
   Badge,
@@ -24,7 +24,7 @@ type CallHistoryEntry = {
 };
 
 export function Calls() {
-  const { year, demo, dates, setDates } = useStore();
+  const { year, demo, user, dates, setDates } = useStore();
   const { change, payment } = dates;
   const { data, loading, error } = useLoad<CallItem[]>(
     change && payment
@@ -41,6 +41,15 @@ export function Calls() {
         title="Звонки абитуриентам"
         subtitle="Помогайте поступающим вовремя оформить договор и оплатить обучение"
       >
+        {user.practice_demo && year === 2026 && (
+          <button
+            type="button"
+            className="button"
+            onClick={() => setDates(practiceCallDates())}
+          >
+            Обновить учебные сроки
+          </button>
+        )}
         <span className="heading-chip">
           <PhoneCall size={16} />
           {data?.length || 0} в очереди

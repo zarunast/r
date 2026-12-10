@@ -17,6 +17,19 @@ const datesStorageKey =
   API_BASE === "/spo" ? "spo-campaign-dates" : "bgtu-campaign-dates";
 type Notice = { id: number; message: string; kind: "success" | "error" };
 type CampaignDates = { change: string; payment: string };
+export function practiceCallDates(): CampaignDates {
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Moscow",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const deadline = new Date(today + "T00:00:00Z");
+  deadline.setUTCDate(deadline.getUTCDate() + 3);
+  const date = deadline.toISOString().slice(0, 10);
+  return { change: date, payment: date };
+}
+
 type Context = {
   demo: boolean;
   user: User;
@@ -89,21 +102,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     },
   );
-  const datesKey = `${token ? "work" : "demo"}-${year}`;
-  const dates = savedDates[datesKey] || {
-    change: token ? "" : `${year}-08-20`,
-    payment: token ? "" : `${year}-08-20`,
-  };
+  const practice = Boolean(token && user.practice_demo && year === 2026);
+  const datesKey = `${practice ? "practice" : token ? "work" : "demo"}-${year}`;
+  const defaultDates = practice
+    ? practiceCallDates()
+    : {
+        change: token ? "" : `${year}-08-20`,
+        payment: token ? "" : `${year}-08-20`,
+      };
+  const dates = savedDates[datesKey] || defaultDates;
   const setDates = useCallback(
     (values: Partial<CampaignDates>) => {
       saveDates((previous) => {
         const next = {
           ...previous,
           [datesKey]: {
-            ...(previous[datesKey] || {
-              change: token ? "" : `${year}-08-20`,
-              payment: token ? "" : `${year}-08-20`,
-            }),
+            ...(previous[datesKey] || defaultDates),
             ...values,
           },
         };
@@ -115,7 +129,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return next;
       });
     },
-    [datesKey, year, token],
+    [datesKey, defaultDates.change, defaultDates.payment],
   );
   const [revision, setRevision] = useState(0);
   const [notices, setNotices] = useState<Notice[]>([]);
