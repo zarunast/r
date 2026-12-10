@@ -1,10 +1,12 @@
 @echo off
 chcp 65001 >nul
 setlocal
-cd /d "%~dp0"
+pushd "%~dp0" || goto failed
 powershell.exe -NoProfile -Command "try { $app = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8003/launch-status' -TimeoutSec 2; if ($app.Content -eq 'bgtu-unified') { Start-Process 'http://127.0.0.1:8003/'; exit 0 } } catch {}; exit 1"
 if not errorlevel 1 exit /b 0
-if not exist ".venv\Scripts\python.exe" py -m venv .venv || goto failed
+if not exist ".venv\Scripts\python.exe" (
+    py -m venv .venv || goto failed
+)
 .venv\Scripts\python.exe -m pip install -r requirements.txt || goto failed
 call npm.cmd --prefix frontend ci || goto failed
 call npm.cmd --prefix frontend run build || goto failed
