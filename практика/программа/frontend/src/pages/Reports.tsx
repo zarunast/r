@@ -30,11 +30,12 @@ import { GroupPicker } from "../components/GroupPicker";
 import { csvFile } from "./Rankings";
 
 export function Reports() {
-  const { year, demo, download, notify } = useStore();
+  const { year, demo, download, notify, api, refresh } = useStore();
   const { data, loading, error } = useLoad<Statistics>(
     `/reports/statistics?year=${year}`,
   );
   const [report, setReport] = useState<"ranking" | "1c" | null>(null);
+  const [backingUp, setBackingUp] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   const groups = useLoad<Group[]>(`/catalog/groups?year=${year}`);
   const exportStats = () => {
@@ -104,6 +105,27 @@ export function Reports() {
         title="Отчёты и статистика"
         subtitle={`Результаты приёмной кампании ${year} и выгрузки для подразделений`}
       >
+        <button
+          className="button"
+          type="button"
+          disabled={demo || backingUp}
+          onClick={async () => {
+            setBackingUp(true);
+            try {
+              const { filename } = await api<{ filename: string }>("/backups", {
+                method: "POST",
+              });
+              refresh();
+              notify(`Резервная копия создана: ${filename}`);
+            } catch (failure) {
+              notify((failure as Error).message, "error");
+            } finally {
+              setBackingUp(false);
+            }
+          }}
+        >
+          {backingUp ? "Создаём копию…" : "Создать резервную копию"}
+        </button>
         <button
           className="button primary"
           onClick={exportStats}

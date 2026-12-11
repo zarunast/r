@@ -1,3 +1,4 @@
+from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 import io
 import json
@@ -344,7 +345,7 @@ def backup_database(db, destination):
     # sqlite backup API корректно учитывает WAL и параллельные транзакции.
     connection = db.engine.raw_connection()
     try:
-        with sqlite3.connect(path) as target:
+        with closing(sqlite3.connect(path)) as target:
             connection.driver_connection.backup(target)
             if target.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise ValueError("Проверка резервной копии не пройдена")

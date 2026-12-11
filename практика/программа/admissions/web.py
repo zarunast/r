@@ -1,6 +1,8 @@
 """Служебные представления для внутреннего сайта. Все данные доступны только после входа."""
 from datetime import datetime, timezone
 from pathlib import Path
+from sqlite3 import Error as SQLiteError
+from tempfile import TemporaryDirectory
 
 from fastapi import Depends, Query
 from fastapi.responses import FileResponse
@@ -67,6 +69,25 @@ def attach_web(app, db, session, staff, frontend_dist=None):
                 "paid_contracts": paid, "overcrowded": len({g["direction"] for g in stats["groups"] if g["overcrowded"] is True}),
                 "plan_count": sum(g["seats"] is not None for g in stats["groups"]),
                 "enrolled": stats["statuses"].get("enrolled", 0)}
+
+    @app.post("/backups", status_code=201)
+    def create_backup(user=Depends(staff), s=Depends(session)):
+        source = db.engine.url.database
+        if not source or source == ":memory:":
+            raise ValueError("Для резервного копирования нужна файловая база")
+        folder = Path(source).resolve().parent / "backups"
+        filename = f"spo-{datetime.now(timezone.utc):%Y%m%d-%H%M%S-%f}.sqlite3"
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(dir=folder) as temp:
+                staged = Path(temp) / filename
+                svc.backup_database(db, staged)
+                staged.rename(folder / filename)
+        except (OSError, SQLiteError, ValueError):
+            raise ValueError("Не удалось создать или проверить резервную копию") from None
+        s.add(ActivityEvent(actor=user.login, action="Создана резервная копия",
+                            object="База данных СПО", detail=filename))
+        return {"filename": filename}
 
     @app.get("/activities", dependencies=private)
     def activities(limit: int = Query(10, ge=1, le=100), offset: int = Query(0, ge=0), s=Depends(session)):
