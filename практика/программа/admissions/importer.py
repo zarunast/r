@@ -118,6 +118,8 @@ def read_college_ranking(ws, header, rows, header_line, year, report):
     specs = [positions.get(f"специальность{i}") for i in range(1, 5)]
     parsed = []
     seen = set()
+    repeated_directions = 0
+    missing_grades = 0
     for line, row in enumerate(rows, header_line + 1):
         def get(name):
             index = positions.get(normalize(name))
@@ -150,25 +152,43 @@ def read_college_ranking(ws, header, rows, header_line, year, report):
                                              "Телефон", "Телефоны родителей") if get(k)}
             person = dict(number=number, surname=get("Фамилия"), first_name=get("Имя"),
                           patronymic=get("Отчество"), profile=profile)
-            directions = [(i, text(row[pos])) for i, pos in enumerate(specs, 1)
-                          if pos is not None and text(row[pos])]
+            directions = {}
+            duplicates = 0
+            for priority, position in enumerate(specs, 1):
+                direction = text(row[position]) if position is not None else ""
+                if not direction:
+                    continue
+                if direction in directions:
+                    duplicates += 1
+                else:
+                    directions[direction] = priority
             if not directions:
                 raise ValueError("Не указана специальность")
             apps = [dict(applicant_number=number, year=year, campaign="СПО", direction=direction,
                          study_form=form, quota=quota, priority=priority, status=status,
                          total_score=score, source=raw)
-                    for priority, direction in directions]
+                    for direction, priority in directions.items()]
             keys = {application_key(app) for app in apps}
-            if len(keys) != len(apps) or keys & seen:
+            if keys & seen:
                 raise ValueError("Повтор заявления в одном файле")
             seen.update(keys)
             parsed.extend((person, app) for app in apps)
+            repeated_directions += duplicates
+            missing_grades += not grade
         except ValueError as error:
             report.errors.append({"sheet": ws.title, "row": line, "error": str(error)})
     report.warnings.extend([
         "В расширенном списке номер заявления используется как идентификатор. Порядок специальностей задаёт приоритет.",
         "Оригинал аттестата и отметка об оплате из списка сохраняются как сведения из файла. Согласие и оплата оформляются отдельно.",
     ])
+    if repeated_directions:
+        report.warnings.append(
+            f"Повторы специальностей внутри одной строки пропущены: {repeated_directions}. Сохранён первый приоритет."
+        )
+    if missing_grades:
+        report.warnings.append(
+            f"Строк без среднего балла: {missing_grades}. Новые заявления без балла не включаются в рейтинг."
+        )
     return parsed, report
 
 
@@ -186,9 +206,18 @@ def read_epgu(path, year, sheet=None):
         ws = workbook[sheet] if sheet else workbook.active
         rows = ws.iter_rows(values_only=True)
         header = None
+        ranking_year = None
         for line, row in enumerate(rows, 1):
+            for cell in row:
+                campaign_year = re.search(
+                    r"при[её]мн[а-я]+\s+кампани[а-я]+.*?СПО\s*(20\d{2})", text(cell), flags=re.I
+                )
+                if campaign_year:
+                    ranking_year = int(campaign_year.group(1))
             names = {normalize(v) for v in row}
             if {"заявления", "основаобучения", "состояниезаявлениястудента", "специальность1"} <= names:
+                if ranking_year is not None and ranking_year != year:
+                    raise ValueError(f"В файле указана кампания СПО {ranking_year}. Выберите этот год перед импортом.")
                 return read_college_ranking(ws, row, rows, line, year, report)
             fields = [REVERSE.get(normalize(v)) for v in row]
             if REQUIRED.issubset(set(fields)):

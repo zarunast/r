@@ -26,7 +26,9 @@ def certificate_points(value):
 
 
 def score_expression(columns):
-    return case((func.lower(columns.campaign) == "спо", columns.total_score / 100.0),
+    return case((func.lower(columns.campaign) == "спо",
+                 case((columns.source["Средний балл аттестата"].as_string().is_not(None),
+                       columns.total_score / 100.0))),
                 else_=columns.total_score)
 
 

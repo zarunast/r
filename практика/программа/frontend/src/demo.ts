@@ -68,10 +68,10 @@ let applications: Application[] = people.flatMap((p, i) =>
     quota: (i % 4 === 0 ? "paid" : "general") as Quota,
     priority: j + 1,
     status: i % 7 === 0 ? "pending" : "participating",
-    total_score: Math.round(p.best_score * 100) - j * 2,
+    total_score: Math.round((p.best_score ?? 0) * 100) - j * 2,
     source: {
       "Средний балл аттестата": (
-        (Math.round(p.best_score * 100) - j * 2) /
+        (Math.round((p.best_score ?? 0) * 100) - j * 2) /
         100
       ).toFixed(2),
     },
@@ -327,7 +327,7 @@ export async function demoRequest<T>(
         ? {
             ...p,
             applications_count: p.applications_count + 1,
-            best_score: Math.max(p.best_score, obj.total_score),
+            best_score: Math.max(p.best_score ?? 0, obj.total_score),
           }
         : p,
     );

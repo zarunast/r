@@ -44,7 +44,7 @@ export type Person = {
   phone: string;
   email: string;
   applications_count: number;
-  best_score: number;
+  best_score: number | null;
 };
 export type Application = Group & {
   id: number;

@@ -200,7 +200,7 @@ export function Registry({ onImport }: { onImport: () => void }) {
               <thead>
                 <tr>
                   <th>Абитуриент</th>
-                  <th>Номер ЕПГУ</th>
+                  <th>Идентификатор</th>
                   <th>Контакты</th>
                   <th className="center">Заявлений</th>
                   <th>Лучший балл</th>
@@ -240,7 +240,9 @@ export function Registry({ onImport }: { onImport: () => void }) {
                     </td>
                     <td>
                       <span className="score-label">
-                        {numberFormat(person.best_score)}
+                        {person.best_score === null
+                          ? "—"
+                          : numberFormat(person.best_score)}
                       </span>
                     </td>
                     <td>
@@ -290,7 +292,7 @@ export function ApplicantCard({
   return (
     <Modal
       title="Карточка абитуриента"
-      subtitle={`Номер ЕПГУ ${number}`}
+      subtitle={`Идентификатор ${number}`}
       onClose={onClose}
       wide
     >
@@ -371,6 +373,14 @@ export function ApplicantCard({
                 <dt>СНИЛС</dt>
                 <dd>{String(data.profile["СНИЛС"] || "Не указан")}</dd>
               </div>
+              {["ИНН", "Адрес", "Телефоны родителей"].map((key) =>
+                data.profile[key] ? (
+                  <div key={key}>
+                    <dt>{key}</dt>
+                    <dd>{String(data.profile[key])}</dd>
+                  </div>
+                ) : null,
+              )}
             </dl>
           ) : tab === "applications" ? (
             <div className="application-cards">
@@ -385,6 +395,30 @@ export function ApplicantCard({
                       {statusLabels[a.status] || a.status}
                     </Badge>
                     <p>Согласие: {a.consent ? "подано" : "не подано"}</p>
+                    {a.source?.["Состояние заявления студента"] && (
+                      <details>
+                        <summary>Сведения из выгрузки СПО</summary>
+                        <dl className="detail-list">
+                          {[
+                            "Состояние заявления студента",
+                            "Базовое образование",
+                            "Доп образование",
+                            "Оригинал аттестата",
+                            "Требуется общежитие",
+                            "Изучаемый язык",
+                            "Группа",
+                            "Внесена плата за обучение",
+                          ].map((key) =>
+                            a.source?.[key] ? (
+                              <div key={key}>
+                                <dt>{key}</dt>
+                                <dd>{a.source[key]}</dd>
+                              </div>
+                            ) : null,
+                          )}
+                        </dl>
+                      </details>
+                    )}
                     {a.campaign === "СПО" && (
                       <CollegeApplicationActions application={a} />
                     )}
@@ -416,6 +450,8 @@ export function ApplicantCard({
             <dl className="detail-list">
               {[
                 "ДУЛ",
+                ...(data.profile["Паспорт"] ? ["Паспорт"] : []),
+                ...(data.profile["Школа"] ? ["Школа"] : []),
                 "Серия",
                 "Номер",
                 "Дата выдачи",

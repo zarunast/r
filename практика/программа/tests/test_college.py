@@ -139,3 +139,44 @@ def test_practice_demo_counts_and_preserves_edits(tmp_path):
         assert session.get(Applicant, "000910001").first_name == "Изменено вручную"
         assert not session.scalar(select(func.count()).select_from(Contract).join(Application).where(Application.quota != "paid"))
     db.engine.dispose()
+
+
+def test_expanded_college_list_preserves_first_priority_and_missing_grade(tmp_path):
+    import pytest
+    from openpyxl import Workbook
+
+    from admissions.db import Database
+    from admissions.importer import import_epgu
+
+    book = Workbook()
+    sheet = book.active
+    sheet.append(["Приемная кампания: Приемная компания СПО 2025"])
+    sheet.append(["№ заявления", "Фамилия", "Имя", "Средний балл (9 кл)", "Форма обучения",
+                  "Основа обучения", "Состояние заявления студента", "Специальность №1", "Специальность №2"])
+    direction = "09.02.11 Разработка и управление программным обеспечением"
+    sheet.append(["25_001", "Тестова", "Анна", None, "Очная форма обучения",
+                  "Бюджетное финансирование", "Получено", direction, direction])
+    path = tmp_path / "expanded.xlsx"
+    book.save(path)
+    url = f"sqlite:///{tmp_path}/college.sqlite3"
+    db = Database(url)
+    db.create_schema()
+    with pytest.raises(ValueError, match="кампания СПО 2025"):
+        import_epgu(db, path, 2026)
+    result = import_epgu(db, path, 2025)
+    assert result.errors == []
+    assert result.new_applications == 1
+    assert import_epgu(db, path, 2025).unchanged_applications == 1
+
+    app = create_app(url, jwt_secret="college-test-key-" * 4)
+    with TestClient(app, client=("127.0.0.1", 12345)) as client:
+        with app.state.db.uow() as session:
+            add_user(session, "secretary", "testing-password")
+        token = client.post("/auth/token", data={"username": "secretary",
+                                                 "password": "testing-password"}).json()["access_token"]
+        client.headers["Authorization"] = f"Bearer {token}"
+        rows = client.get("/registry", params={"year": 2025}).json()["items"]
+        assert rows[0]["best_score"] is None
+        application = client.get("/applicants/25_001").json()["applications"][0]
+        assert application["priority"] == 1
+        assert application["source"]["Состояние заявления студента"] == "Получено"
