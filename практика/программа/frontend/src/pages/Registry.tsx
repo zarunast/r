@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -480,18 +480,9 @@ function CollegeApplicationActions({
       <details>
         <summary>Обновить заявление</summary>
         <form onSubmit={(event) => submit(event)}>
-          <label className="field">
-            Средний балл аттестата
-            <input
-              name="certificate_average"
-              type="number"
-              min="2"
-              max="5"
-              step="0.01"
-              defaultValue={application.source?.["Средний балл аттестата"]}
-              required
-            />
-          </label>
+          <CertificateAverageField
+            defaultValue={application.source?.["Средний балл аттестата"]}
+          />
           <label className="field">
             Статус
             <select name="status" defaultValue={application.status}>
@@ -614,6 +605,53 @@ function EditApplicant({
         <SaveButton busy={busy} />
       </div>
     </form>
+  );
+}
+
+function CertificateAverageField({ defaultValue }: { defaultValue?: string }) {
+  const errorId = useId();
+  const [message, setMessage] = useState("");
+
+  return (
+    <label className="field">
+      Средний балл аттестата
+      <input
+        name="certificate_average"
+        type="number"
+        min="2"
+        max="5"
+        step="0.01"
+        defaultValue={defaultValue}
+        required
+        aria-invalid={Boolean(message)}
+        aria-describedby={message ? errorId : undefined}
+        onInvalid={(event) => {
+          event.preventDefault();
+          const field = event.currentTarget;
+          const state = field.validity;
+          if (state.badInput) setMessage("Введите средний балл числом.");
+          else if (state.valueMissing)
+            setMessage("Укажите средний балл аттестата.");
+          else if (state.rangeUnderflow || state.rangeOverflow)
+            setMessage("Введите средний балл от 2,00 до 5,00.");
+          else if (state.stepMismatch)
+            setMessage("Укажите не более двух знаков после запятой.");
+          else setMessage("Проверьте средний балл аттестата.");
+          if (
+            field.form?.querySelector(
+              ":is(input, select, textarea):invalid",
+            ) === field
+          )
+            field.focus();
+        }}
+        onInput={() => setMessage("")}
+      />
+      {message && (
+        <span className="field-validation-error" role="alert" id={errorId}>
+          {message}
+        </span>
+      )}
+    </label>
   );
 }
 
@@ -769,17 +807,7 @@ function NewApplicant({
           </label>
         </div>
         {campaign === "СПО" ? (
-          <label className="field">
-            Средний балл аттестата
-            <input
-              name="certificate_average"
-              type="number"
-              min="2"
-              max="5"
-              step="0.01"
-              required
-            />
-          </label>
+          <CertificateAverageField />
         ) : (
           <div className="form-grid form-grid-four">
             {[

@@ -3537,3 +3537,14 @@ tbody tr:hover {
   outline: 2px solid #245cdb;
   outline-offset: 3px;
 }
+
+
+.field-validation-error {
+  color: #b42318;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.field input[aria-invalid="true"] {
+  border-color: #b42318;
+}
