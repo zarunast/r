@@ -105,33 +105,38 @@ export function Dashboard({
         </div>
       </div>
       {error && <ErrorState error={error} />}
-      <div className="metrics-grid">
-        {metrics.map(({ title, value, icon: Icon, color, trend, link }) => (
-          <a className="metric-card" href={link} key={title}>
-            <div className="metric-top">
-              <span>{title}</span>
-              <span className={`metric-icon icon-${color}`}>
-                <Icon size={20} strokeWidth={1.9} />
-              </span>
-            </div>
-            <strong className={loading && !data ? "skeleton-number" : ""}>
-              {value === undefined ? "—" : numberFormat(value)}
-            </strong>
-            <div
-              className={`metric-trend ${color === "red" ? (value ? "danger" : "muted") : activeDemo ? "positive" : "muted"}`}
-            >
-              {color === "red" ? (
-                <span className={`tiny-dot ${value ? "red-dot" : ""}`} />
-              ) : activeDemo ? (
-                <TrendingUp size={13} />
-              ) : (
-                <span className="tiny-dot" />
-              )}
-              {trend}
-            </div>
-          </a>
-        ))}
-      </div>
+      <section aria-labelledby="campaign-summary">
+        <div className="section-heading">
+          <h2 id="campaign-summary">Сводка приёмной кампании за {year} год</h2>
+        </div>
+        <div className="metrics-grid">
+          {metrics.map(({ title, value, icon: Icon, color, trend, link }) => (
+            <a className="metric-card" href={link} key={title}>
+              <div className="metric-top">
+                <span>{title}</span>
+                <span className={`metric-icon icon-${color}`}>
+                  <Icon size={20} strokeWidth={1.9} />
+                </span>
+              </div>
+              <strong className={loading && !data ? "skeleton-number" : ""}>
+                {value === undefined ? "—" : numberFormat(value)}
+              </strong>
+              <div
+                className={`metric-trend ${color === "red" ? (value ? "danger" : "muted") : activeDemo ? "positive" : "muted"}`}
+              >
+                {color === "red" ? (
+                  <span className={`tiny-dot ${value ? "red-dot" : ""}`} />
+                ) : activeDemo ? (
+                  <TrendingUp size={13} />
+                ) : (
+                  <span className="tiny-dot" />
+                )}
+                {trend}
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
       <section className="quick-actions">
         <div className="section-heading">
           <h2>Быстрые действия</h2>

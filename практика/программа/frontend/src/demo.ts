@@ -229,7 +229,8 @@ export async function demoRequest<T>(
             a.applicant_number === p.number &&
             (!q.get("direction") || a.direction === q.get("direction")) &&
             (!q.get("quota") || a.quota === q.get("quota")) &&
-            (!q.get("status") || a.status === q.get("status")),
+            (!q.get("status") || a.status === q.get("status")) &&
+            (q.get("consent_only") !== "true" || a.consent),
         ),
     );
     output = page(filtered);

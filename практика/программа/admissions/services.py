@@ -10,6 +10,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from docx import Document
 from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Font
+from openpyxl.utils import get_column_letter
 from sqlalchemy import func, select
 
 from .college import display_score, is_college
@@ -222,18 +224,33 @@ def statistics(session, year):
                         if (d, c, f, q) in plans else None} for d, c, f, q, count in groups]}
 
 
-def xlsx_bytes(rows):
+def xlsx_bytes(rows, *, extra_sheets=None):
     workbook = Workbook()
-    ws = workbook.active
-    ws.title = "Отчёт"
+    workbook.active.title = "Отчёт"
+
     def safe(value):
         # Запрещаем формулы из внешнего Excel в экспортируемых строках.
         return "'" + value if isinstance(value, str) and value.startswith(("=", "+", "-", "@")) else value
-    if rows:
-        columns = list(rows[0])
-        ws.append(columns)
-        for row in rows:
-            ws.append([safe(row.get(k)) for k in columns])
+
+    for ws, records in [(workbook.active, rows), *(
+        (workbook.create_sheet(title), records) for title, records in (extra_sheets or {}).items()
+    )]:
+        if records:
+            columns = list(records[0])
+            ws.append(columns)
+            for row in records:
+                ws.append([safe(row.get(k)) for k in columns])
+            if ws is not workbook.active:
+                ws.freeze_panes = "B2"
+                for index, key in enumerate(columns, 1):
+                    ws.column_dimensions[get_column_letter(index)].width = (
+                        56 if index == 1 else max(14, len(key) + 2)
+                    )
+                for cell in ws[1] + ws[ws.max_row]:
+                    cell.font = Font(bold=True)
+                for row_index in range(2, ws.max_row + 1):
+                    ws.cell(row_index, 1).alignment = Alignment(wrap_text=True, vertical="center")
+                    ws.row_dimensions[row_index].height = 30
     out = io.BytesIO()
     workbook.save(out)
     return out.getvalue()

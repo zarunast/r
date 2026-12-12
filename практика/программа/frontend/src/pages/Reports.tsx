@@ -65,7 +65,8 @@ export function Reports() {
     },
     {
       title: "Ведомость бухгалтерии",
-      description: "Договоры, этапы подписания и оплата",
+      description:
+        "Реестр договоров и сводка оплат по направлениям с общими итогами",
       icon: FileSpreadsheet,
       type: "Excel",
       action: async () => {

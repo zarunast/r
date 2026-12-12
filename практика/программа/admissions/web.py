@@ -104,11 +104,13 @@ def attach_web(app, db, session, staff, frontend_dist=None):
 
     @app.get("/registry", dependencies=private)
     def registry(year: int, q: str = "", direction: str | None = None, quota: str | None = None,
-                 status: str | None = None, limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0), s=Depends(session)):
+                 status: str | None = None, consent_only: bool = False, limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0), s=Depends(session)):
         matching = select(Application).where(Application.year == year)
         for field, value in {"direction": direction, "quota": quota, "status": status}.items():
             if value:
                 matching = matching.where(getattr(Application, field) == value)
+        if consent_only:
+            matching = matching.where(Application.consent.is_(True))
         app_set = matching.subquery()
         summary = select(app_set.c.applicant_number.label("number"), func.count().label("applications_count"),
                          func.max(score_expression(app_set.c)).label("best_score")).group_by(app_set.c.applicant_number).subquery()

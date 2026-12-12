@@ -27,10 +27,15 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
+  const focusReturn = useRef<HTMLElement | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
     const el = ref.current!;
+    focusReturn.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     el.showModal();
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -43,6 +48,7 @@ export function Modal({
       el.removeEventListener("cancel", cancel);
       el.close();
       document.body.style.overflow = previous;
+      focusReturn.current?.focus();
     };
   }, []);
   return (
@@ -61,11 +67,14 @@ export function Modal({
             {subtitle && <p>{subtitle}</p>}
           </div>
           <button
-            className="icon-button"
+            className="button small"
+            type="button"
             onClick={onClose}
             aria-label="Закрыть окно"
+            title="Закрыть окно (Esc)"
           >
-            <X size={20} />
+            <X size={16} aria-hidden="true" />
+            Закрыть
           </button>
         </div>
         {children}

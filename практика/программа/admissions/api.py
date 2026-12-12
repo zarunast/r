@@ -491,11 +491,29 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, front
 
     @app.get("/reports/accounting", dependencies=private)
     def accounting(year: int, s=Depends(session)):
-        rows = [{"Номер договора": c.number, "Номер абитуриента": a.applicant_number,
-                 "Направление": a.direction, "Этап": svc.STAGE_LABELS[c.stage],
-                 "Оплата": "Подтверждена" if c.paid else "Не подтверждена"}
-                for c, a in s.execute(select(Contract, Application).join(Application).where(Application.year == year))]
-        return Response(svc.xlsx_bytes(rows), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        records = s.execute(select(Contract, Application).join(Application).where(Application.year == year)
+                            .order_by(Application.direction, Contract.number))
+        rows = []
+        groups = {}
+        columns = ("Договоров", "Оплачено", "Ожидает оплаты", "Отменено")
+        for contract, application in records:
+            rows.append({"Номер договора": contract.number, "Номер абитуриента": application.applicant_number,
+                         "Направление": application.direction, "Этап": svc.STAGE_LABELS[contract.stage],
+                         "Оплата": "Подтверждена" if contract.paid else "Не подтверждена"})
+            group = groups.setdefault(application.direction, dict.fromkeys(columns, 0))
+            group["Договоров"] += 1
+            if contract.stage == "cancelled":
+                group["Отменено"] += 1
+            elif contract.paid:
+                group["Оплачено"] += 1
+            else:
+                group["Ожидает оплаты"] += 1
+        summary = [{"Направление": name, **counts} for name, counts in groups.items()]
+        summary.append({"Направление": "Итого", **{
+            column: sum(group[column] for group in groups.values()) for column in columns
+        }})
+        return Response(svc.xlsx_bytes(rows, extra_sheets={"Сводка оплат": summary}),
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
     @app.get("/exports/1c", dependencies=private)
     def one_c(year: int, format: Literal["json", "xml"] = "json", s=Depends(session)):

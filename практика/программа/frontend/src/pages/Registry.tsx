@@ -43,11 +43,12 @@ export function Registry({ onImport }: { onImport: () => void }) {
   const [quota, setQuota] = useState("");
   const [status, setStatus] = useState("");
   const [offset, setOffset] = useState(0);
+  const [consentOnly, setConsentOnly] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const query = useDebounce(search);
   const { data, loading, error } = useLoad<Result<Person>>(
-    `/registry?${params({ year, q: query, direction, quota, status, offset, limit: 20 })}`,
+    `/registry?${params({ year, q: query, direction, quota, status, consent_only: consentOnly, offset, limit: 20 })}`,
   );
   const { data: groups } = useLoad<Group[]>(`/catalog/groups?year=${year}`);
   const reset = () => {
@@ -55,6 +56,7 @@ export function Registry({ onImport }: { onImport: () => void }) {
     setDirection("");
     setQuota("");
     setStatus("");
+    setConsentOnly(false);
     setOffset(0);
   };
   return (
@@ -71,7 +73,10 @@ export function Registry({ onImport }: { onImport: () => void }) {
           Добавить абитуриента
         </button>
       </PageHeading>
-      <section className="panel">
+      <section className="panel" aria-label="Результаты поиска абитуриентов">
+        <div className="panel-heading">
+          <h2>Поиск и фильтры</h2>
+        </div>
         <div className="filter-bar">
           <div className="search-field">
             <Search size={17} />
@@ -147,7 +152,18 @@ export function Registry({ onImport }: { onImport: () => void }) {
               </option>
             ))}
           </select>
-          {(direction || quota || status || search) && (
+          <label className="checkbox-field">
+            <input
+              type="checkbox"
+              checked={consentOnly}
+              onChange={(event) => {
+                setConsentOnly(event.target.checked);
+                setOffset(0);
+              }}
+            />
+            Только с согласием
+          </label>
+          {(direction || quota || status || search || consentOnly) && (
             <button className="text-button muted" onClick={reset}>
               Сбросить
               <X size={14} />

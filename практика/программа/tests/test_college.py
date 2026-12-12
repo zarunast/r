@@ -102,6 +102,18 @@ def test_registered_enrollment_order_document(tmp_path, monkeypatch):
         workbook = load_workbook(BytesIO(accounting.content))
         assert workbook.active["A1"].value == "Номер договора"
         assert workbook.active["E2"].value in {"Подтверждена", "Не подтверждена"}
+        summary = list(workbook["Сводка оплат"].values)
+        assert summary[0] == ("Направление", "Договоров", "Оплачено", "Ожидает оплаты", "Отменено")
+        assert summary[-1][0:2] == ("Итого", 100)
+        assert summary[-1][1] == sum(summary[-1][2:])
+        assert len(summary[1:-1]) >= 2
+        filtered = client.get("/registry", params={"year": 2026, "consent_only": True, "limit": 100}).json()
+        unfiltered = client.get("/registry", params={"year": 2026, "limit": 100}).json()
+        assert 0 < filtered["total"] < unfiltered["total"]
+        for person in filtered["items"]:
+            applications = client.get(f"/applicants/{person['number']}").json()["applications"]
+            assert any(a["year"] == 2026 and a["consent"] for a in applications)
+
 
 
 def test_practice_demo_counts_and_preserves_edits(tmp_path):

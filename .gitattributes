@@ -1,1 +1,3 @@
 start-unified.cmd -text whitespace=cr-at-eol
+практика/программа/create-practice-shortcut.cmd -text whitespace=cr-at-eol
+практика/программа/start-practice.cmd -text whitespace=cr-at-eol
