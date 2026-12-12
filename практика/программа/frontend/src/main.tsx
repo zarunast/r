@@ -10,7 +10,10 @@ import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
 import { StoreProvider } from "./store";
 import App from "./App";
+import { localizeFormErrors } from "./validation";
 import "./styles.css";
+
+localizeFormErrors();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

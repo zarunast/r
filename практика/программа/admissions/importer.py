@@ -109,6 +109,69 @@ def application_key(obj):
     return tuple(get(k) for k in ("applicant_number", "year", "campaign", "direction", "study_form", "quota"))
 
 
+RANKING_STATUS = {**STATUS, "получено": "pending", "подано": "pending",
+                  "невернозаполнено": "rejected"}
+
+
+def read_college_ranking(ws, header, rows, header_line, year, report):
+    positions = {normalize(value): index for index, value in enumerate(header) if value}
+    specs = [positions.get(f"специальность{i}") for i in range(1, 5)]
+    parsed = []
+    seen = set()
+    for line, row in enumerate(rows, header_line + 1):
+        def get(name):
+            index = positions.get(normalize(name))
+            return text(row[index]) if index is not None else ""
+
+        number = get("№ заявления")
+        if not number and not any(get(k) for k in ("Фамилия", "Имя", "Отчество")):
+            continue
+        report.rows += 1
+        try:
+            if not re.fullmatch(r"[0-9A-Za-z_-]{1,64}", number):
+                raise ValueError("Отсутствует или некорректен номер заявления")
+            if not get("Фамилия") or not get("Имя"):
+                raise ValueError("Не заполнены фамилия или имя")
+            status = RANKING_STATUS.get(normalize(get("Состояние заявления студента")))
+            if status is None:
+                raise ValueError("Неизвестное состояние заявления")
+            financing = normalize(get("Основа обучения"))
+            quota = quota_for({"бюджетноефинансирование": "бюджет",
+                               "коммерческоефинансирование": "платное"}.get(financing, financing))
+            form = re.sub(r"\s+форма обучения$", "", get("Форма обучения"), flags=re.I)
+            if not form:
+                raise ValueError("Не указана форма обучения")
+            grade = get("Средний балл11") if normalize(get("Базовое образование")) == "среднееобщееобразование" else get("Средний балл (9 кл)")
+            score = certificate_points(grade) if grade else 0
+            raw = {text(k): text(v) for k, v in zip(header, row) if k and v is not None}
+            if grade:
+                raw["Средний балл аттестата"] = str(score / 100)
+            profile = {k: get(k) for k in ("Дата рождения", "ИНН", "СНИЛС", "Паспорт", "Адрес", "Школа",
+                                             "Телефон", "Телефоны родителей") if get(k)}
+            person = dict(number=number, surname=get("Фамилия"), first_name=get("Имя"),
+                          patronymic=get("Отчество"), profile=profile)
+            directions = [(i, text(row[pos])) for i, pos in enumerate(specs, 1)
+                          if pos is not None and text(row[pos])]
+            if not directions:
+                raise ValueError("Не указана специальность")
+            apps = [dict(applicant_number=number, year=year, campaign="СПО", direction=direction,
+                         study_form=form, quota=quota, priority=priority, status=status,
+                         total_score=score, source=raw)
+                    for priority, direction in directions]
+            keys = {application_key(app) for app in apps}
+            if len(keys) != len(apps) or keys & seen:
+                raise ValueError("Повтор заявления в одном файле")
+            seen.update(keys)
+            parsed.extend((person, app) for app in apps)
+        except ValueError as error:
+            report.errors.append({"sheet": ws.title, "row": line, "error": str(error)})
+    report.warnings.extend([
+        "В расширенном списке номер заявления используется как идентификатор. Порядок специальностей задаёт приоритет.",
+        "Оригинал аттестата и отметка об оплате из списка сохраняются как сведения из файла. Согласие и оплата оформляются отдельно.",
+    ])
+    return parsed, report
+
+
 def read_epgu(path, year, sheet=None):
     if not 2000 <= year <= 2100:
         raise ValueError("Укажите год приемной кампании (2000–2100)")
@@ -118,17 +181,22 @@ def read_epgu(path, year, sheet=None):
     try:
         if sheet is None and len(workbook.sheetnames) != 1:
             raise ValueError("В книге несколько листов: укажите sheet явно")
+        if sheet and sheet not in workbook.sheetnames:
+            raise ValueError("Указанный лист не найден в книге")
         ws = workbook[sheet] if sheet else workbook.active
         rows = ws.iter_rows(values_only=True)
         header = None
         for line, row in enumerate(rows, 1):
+            names = {normalize(v) for v in row}
+            if {"заявления", "основаобучения", "состояниезаявлениястудента", "специальность1"} <= names:
+                return read_college_ranking(ws, row, rows, line, year, report)
             fields = [REVERSE.get(normalize(v)) for v in row]
             if REQUIRED.issubset(set(fields)):
                 duplicates = [k for k, v in Counter(x for x in fields if x).items() if v > 1]
                 if not {"certificate_average", "total_score"}.intersection(fields):
                     continue
                 if duplicates:
-                    raise ValueError("Неоднозначные заголовки: " + ", ".join(duplicates))
+                    raise ValueError("Неоднозначные заголовки: " + ", ".join(ALIASES[k][0] for k in duplicates))
                 header = [text(v) for v in row]
                 positions = {v: i for i, v in enumerate(fields) if v}
                 header_line = line
@@ -136,7 +204,7 @@ def read_epgu(path, year, sheet=None):
             if line == 20:
                 break
         if header is None:
-            raise ValueError("Не найдена строка заголовков. Нужны: " + ", ".join(sorted(REQUIRED)))
+            raise ValueError("Не найдена строка заголовков. Нужны: " + ", ".join(ALIASES[k][0] for k in sorted(REQUIRED)))
         seen = set()
         for line, row in enumerate(rows, header_line + 1):
             if all(v is None for v in row):
@@ -231,6 +299,12 @@ def import_epgu(db, path, year, sheet=None):
                 session.add(Application(**values))
                 report.new_applications += 1
             else:
+                if "consent" not in values:
+                    parsed_source = values["source"]
+                    # Расширенный список не содержит согласия и может не содержать балла.
+                    values = {**values, "source": {**existing.source, **values["source"]}}
+                    if "Средний балл аттестата" not in parsed_source:
+                        values["total_score"] = existing.total_score
                 # Приказ о зачислении — локальное действие, его не отменяет старый Excel.
                 if existing.enrolled_at:
                     values = {**values, "status": "enrolled", "source": {

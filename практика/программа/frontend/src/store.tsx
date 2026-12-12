@@ -9,6 +9,7 @@ import {
 } from "react";
 import { demoRequest, demoUser } from "./demo";
 import type { User } from "./types";
+import { describeValidationError } from "./validation";
 
 const API_BASE = import.meta.env.DEV
   ? "/api"
@@ -56,12 +57,7 @@ async function responseError(response: Response) {
   const body = await response.json().catch(() => ({}));
   if (typeof body.detail === "string") return body.detail;
   if (Array.isArray(body.detail))
-    return body.detail
-      .map(
-        (d: { loc?: string[]; msg?: string }) =>
-          `${d.loc?.slice(1).join(".")}: ${d.msg}`,
-      )
-      .join("; ");
+    return body.detail.map(describeValidationError).join("; ");
   return `Не удалось выполнить запрос (${response.status})`;
 }
 
