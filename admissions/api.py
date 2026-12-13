@@ -162,6 +162,8 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, *, lo
     if len(secret.encode()) < 32:
         raise RuntimeError("Задайте JWT_SECRET длиной не менее 32 байт")
     db = Database(database_url or os.environ.get("DATABASE_URL", "sqlite:///data/admissions.sqlite3"))
+    presentation_date = os.environ.get("ADMISSIONS_PRESENTATION_DATE")
+    as_of = date.fromisoformat(presentation_date) if presentation_date else None
     networks = [ipaddress.ip_network(s.strip()) for s in
                 (internal_networks or os.environ.get("INTERNAL_NETWORKS", "127.0.0.0/8,::1/128")).split(",")]
 
@@ -558,7 +560,7 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, *, lo
 
     @app.get("/calls/queue", dependencies=private)
     def calls(year: int, change_deadline: date, payment_deadline: date, s=Depends(session)):
-        return svc.call_queue(s, year, change_deadline, payment_deadline)
+        return svc.call_queue(s, year, change_deadline, payment_deadline, today=as_of)
 
     @app.post("/calls", dependencies=private, status_code=201)
     def log_call(body: CallData, user=Depends(staff), s=Depends(session)):
@@ -651,7 +653,7 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, *, lo
         return Response(svc.export_1c(s, year, format), media_type="application/json" if format == "json" else "application/xml")
 
     from .web import attach_web
-    attach_web(app, db, session, staff, local_only)
+    attach_web(app, db, session, staff, local_only, as_of=as_of)
     from .portal import attach_portal
     attach_portal(app, session)
     from .admission_content import attach_admission_content

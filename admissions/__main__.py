@@ -15,7 +15,8 @@ def main():
     parser.add_argument("--database", default=os.environ.get("DATABASE_URL", "sqlite:///data/admissions.sqlite3"))
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init-db")
-    commands.add_parser("presentation", help="Создать отдельную демонстрационную базу")
+    presentation = commands.add_parser("presentation", help="Создать отдельную демонстрационную базу")
+    presentation.add_argument("--snapshots", type=Path, nargs=2, metavar=("INITIAL", "FINAL"))
     user = commands.add_parser("create-user")
     user.add_argument("login")
     user.add_argument("--role", choices=ROLES, default="operator")
@@ -29,9 +30,27 @@ def main():
     backup.add_argument("destination", type=Path)
     args = parser.parse_args()
     if args.command == "presentation":
-        from .presentation import DATABASE_URL, PASSWORD, seed_presentation
-        seed_presentation()
-        print(DATABASE_URL)
+        from .presentation import DATABASE_URL, PASSWORD, add_presentation_users, seed_presentation
+        if args.snapshots:
+            url = "sqlite:///data/presentation-2026.sqlite3"
+            db = Database(url)
+            try:
+                db.create_schema()
+                for path in args.snapshots:
+                    report = import_epgu(db, path, 2026)
+                    print(f"{path.name}: строк {report.rows}, ошибок {len(report.errors)}")
+                    if report.errors:
+                        return 2
+                with db.uow() as session:
+                    add_presentation_users(session)
+            except (ValueError, OSError) as error:
+                parser.error(str(error))
+            finally:
+                db.engine.dispose()
+        else:
+            url = DATABASE_URL
+            seed_presentation()
+        print(url)
         print("demo-secretary / demo-teacher / demo-editor")
         print(PASSWORD)
         return 0

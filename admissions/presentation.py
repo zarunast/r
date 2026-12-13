@@ -27,15 +27,19 @@ PEOPLE = (
 )
 
 
+def add_presentation_users(session):
+    for login, role in (("demo-secretary", "operator"), ("demo-teacher", "examiner"),
+                        ("demo-editor", "editor")):
+        if not session.scalar(select(User.id).where(User.login == login)):
+            add_user(session, login, PASSWORD, role)
+
+
 def seed_presentation(url=DATABASE_URL):
     db = Database(url)
     db.create_schema()
     try:
         with db.uow() as session:
-            for login, role in (("demo-secretary", "operator"), ("demo-teacher", "examiner"),
-                                ("demo-editor", "editor")):
-                if not session.scalar(select(User.id).where(User.login == login)):
-                    add_user(session, login, PASSWORD, role)
+            add_presentation_users(session)
             for index, (surname, name, patronymic, program, quota, consent, paid) in enumerate(PEOPLE, 1):
                 number = f"99000000{index:03}"
                 if session.get(Applicant, number):

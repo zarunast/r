@@ -151,7 +151,13 @@ export function Reports() {
                   Зачислено
                 </span>
                 <strong>{numberFormat(data.statuses.enrolled || 0)}</strong>
-                <small>По внесённым приказам о зачислении</small>
+                <small>Подтверждённое зачисление</small>
+                {!!data.statuses.in_enrollment_order && (
+                  <small>
+                    Включено в приказ по выгрузке —{" "}
+                    {numberFormat(data.statuses.in_enrollment_order)}
+                  </small>
+                )}
               </div>
             </div>
             <section className="panel">

@@ -67,12 +67,12 @@ def staff_rankings(s, year, direction, campaign, study_form):
     return public
 
 
-def attach_web(app, db, session, staff, local_only):
+def attach_web(app, db, session, staff, local_only, *, as_of=None):
     private = [Depends(staff)]
 
     @app.get("/dashboard", dependencies=private)
     def dashboard(year: int = Query(ge=2000, le=2100), s=Depends(session)):
-        today = svc.moscow_today()
+        today = as_of or svc.moscow_today()
         stats = svc.statistics(s, year)
         received_date = func.substr(Application.source["Дата получения документов"].as_string(), 1, 10)
         today_count = s.scalar(select(func.count()).select_from(Application).where(
