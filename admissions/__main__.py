@@ -12,7 +12,7 @@ from .services import backup_database
 
 def main():
     parser = argparse.ArgumentParser(description="АИС приёмной комиссии БГТУ")
-    parser.add_argument("--database", default=os.environ.get("DATABASE_URL", "sqlite:///data/admissions.sqlite3"))
+    parser.add_argument("--database", default=os.environ.get("DATABASE_URL"))
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init-db")
     presentation = commands.add_parser("presentation", help="Создать отдельную демонстрационную базу")
@@ -32,7 +32,7 @@ def main():
     if args.command == "presentation":
         from .presentation import DATABASE_URL, PASSWORD, add_presentation_users, seed_presentation
         if args.snapshots:
-            url = "sqlite:///data/presentation-2026.sqlite3"
+            url = args.database or "sqlite:///data/presentation-2026.sqlite3"
             db = Database(url)
             try:
                 db.create_schema()
@@ -54,7 +54,7 @@ def main():
         print("demo-secretary / demo-teacher / demo-editor")
         print(PASSWORD)
         return 0
-    db = Database(args.database)
+    db = Database(args.database or "sqlite:///data/admissions.sqlite3")
     db.create_schema()
     try:
         if args.command == "create-user":
