@@ -325,13 +325,19 @@ def test_workbook_draft_and_contract_payment(web):
 
     group = {"year": 2026, "direction": "ИТ", "campaign": "бак", "study_form": "Очная", "quota": "general"}
     payload = dict(group, application_ids=[budget_id], order_number="883-3",
-                   order_date="2026-08-03", enrolled_at="2026-09-01")
+                   order_date="2026-08-03", enrolled_at="2026-09-01",
+                   protocol_number="17", protocol_date="2026-08-02")
     assert client.post("/reports/enrollment-draft", headers=auth, json=payload).status_code == 400
     assert client.put("/seat-plans", headers=auth, json=dict(group, seats=1)).status_code == 200
     draft = client.post("/reports/enrollment-draft", headers=auth, json=payload)
     assert draft.status_code == 200
     doc = Document(io.BytesIO(draft.content))
     assert any("ПРОЕКТ ПРИКАЗА" in paragraph.text for paragraph in doc.paragraphs)
+    assert doc.styles["Normal"].font.name == "Times New Roman"
+    assert any("02.08.2026 г. (протокол № 17)" in paragraph.text for paragraph in doc.paragraphs)
+    assert any("программы бакалавриата" in paragraph.text for paragraph in doc.paragraphs)
+    assert any("Итого по приложению: 1" in paragraph.text for paragraph in doc.paragraphs)
+    assert doc.tables[0].rows[0].cells[2].text == "Конкурсные\nбаллы"
     assert doc.tables[0].rows[1].cells[1].text == "001"
     assert client.get("/applicants/001", headers=auth).json()["applications"][0]["status"] == "participating"
 

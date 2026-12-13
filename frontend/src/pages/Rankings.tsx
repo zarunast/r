@@ -497,6 +497,14 @@ function OrderModal({
             Дата зачисления
             <input name="enrolled_at" type="date" required />
           </label>
+          <label className="field">
+            Номер протокола
+            <input name="protocol_number" required maxLength={100} />
+          </label>
+          <label className="field">
+            Дата протокола
+            <input name="protocol_date" type="date" required />
+          </label>
         </div>
         <p className="form-hint">
           Выберите абитуриентов. Скачивание проекта Word не меняет статусы

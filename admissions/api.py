@@ -120,6 +120,8 @@ class OrderDraft(Group):
     order_number: str = Field(min_length=1, max_length=100)
     order_date: date
     enrolled_at: date
+    protocol_number: str = Field(default="", max_length=100)
+    protocol_date: date | None = None
 
 
 def model_dict(obj):

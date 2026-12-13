@@ -11,6 +11,7 @@ from docx import Document
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import func, select
 
+from .enrollment_report import enrollment_document
 from .importer import integer, normalize, text
 from .models import Applicant, Application, Call, Contract, ContractEvent, Quota, SeatPlan, now
 
@@ -302,28 +303,11 @@ def enrollment_draft(session, group, ids, number, order_date, enrolled_at):
     elif any(not item.consent for item in candidates):
         raise ValueError("Для бюджетного зачисления требуется согласие каждого абитуриента")
 
-    doc = Document()
-    doc.add_paragraph("БРЯНСКИЙ ГОСУДАРСТВЕННЫЙ ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ")
-    doc.add_heading("ПРОЕКТ ПРИКАЗА", 0)
-    doc.add_paragraph(f"{order_date:%d.%m.%Y} · г. Брянск · № {number}")
-    doc.add_heading("О зачислении на первый курс", level=1)
-    doc.add_paragraph("Основание: решение приёмной комиссии, протокол № ____ от __________.")
-    doc.add_paragraph("ПРИКАЗЫВАЮ:")
-    doc.add_paragraph(f"Зачислить с {enrolled_at:%d.%m.%Y} абитуриентов, указанных в приложении. "
-                      f"{group.campaign} · {group.direction} · {group.study_form} · {QUOTA_TITLES[quota]}.")
-    doc.add_paragraph("Ректор ____________________")
-    doc.add_page_break()
-    doc.add_heading(f"Приложение к проекту приказа № {number}", level=1)
-    table = doc.add_table(rows=1, cols=3)
-    table.style = "Table Grid"
-    for cell, label in zip(table.rows[0].cells, ("№", "Идентификатор абитуриента", "Конкурсные баллы")):
-        cell.text = label
-    for position, item in enumerate(candidates, 1):
-        for cell, value in zip(table.add_row().cells, (position, item.applicant_number, item.total_score)):
-            cell.text = str(value)
-    out = io.BytesIO()
-    doc.save(out)
-    return out.getvalue()
+    people = {person.number: person for person in session.scalars(
+        select(Applicant).where(Applicant.number.in_([item.applicant_number for item in candidates]))
+    )}
+    entries = [(item, people[item.applicant_number]) for item in candidates]
+    return enrollment_document(group, entries, number, order_date, enrolled_at)
 
 
 def pdf_bytes(rows):
