@@ -149,7 +149,7 @@ def read_college_ranking(ws, header, rows, header_line, year, report):
             if grade:
                 raw["Средний балл аттестата"] = str(score / 100)
             profile = {k: get(k) for k in ("Дата рождения", "ИНН", "СНИЛС", "Паспорт", "Адрес", "Школа",
-                                             "Телефон", "Телефоны родителей") if get(k)}
+                                             "Телефон", "Телефоны родителей", "Изучаемый язык") if get(k)}
             person = dict(number=number, surname=get("Фамилия"), first_name=get("Имя"),
                           patronymic=get("Отчество"), profile=profile)
             directions = {}
@@ -261,6 +261,7 @@ def read_epgu(path, year, sheet=None):
                     raise ValueError("Неизвестный статус заявления")
                 campaign = campaign_name(text(get("campaign")))
                 if is_college(campaign):
+                    profile.update({k: raw[k] for k in ("Изучаемый язык", "Телефоны родителей") if raw.get(k)})
                     score = certificate_points(get("certificate_average"))
                     raw["Средний балл аттестата"] = str(score / 100)
                 else:

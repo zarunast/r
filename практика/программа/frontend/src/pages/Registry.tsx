@@ -277,6 +277,16 @@ export function Registry({ onImport }: { onImport: () => void }) {
   );
 }
 
+function collegeProfileValue(person: PersonDetail, key: string, hasValue: (value: string) => boolean) {
+  const values = [
+    String(person.profile[key] ?? "").trim(),
+    ...person.applications
+      .filter((application) => application.campaign === "СПО")
+      .map((application) => application.source?.[key]?.trim() ?? ""),
+  ];
+  return values.find(hasValue) ?? "Не указаны";
+}
+
 export function ApplicantCard({
   number,
   onClose,
@@ -373,7 +383,19 @@ export function ApplicantCard({
                 <dt>СНИЛС</dt>
                 <dd>{String(data.profile["СНИЛС"] || "Не указан")}</dd>
               </div>
-              {["ИНН", "Адрес", "Телефоны родителей"].map((key) =>
+              <div>
+                <dt>Изучавшиеся языки</dt>
+                <dd style={{ whiteSpace: "pre-line" }}>
+                  {collegeProfileValue(data, "Изучаемый язык", Boolean)}
+                </dd>
+              </div>
+              <div>
+                <dt>Телефоны родителей</dt>
+                <dd style={{ whiteSpace: "pre-line" }}>
+                  {collegeProfileValue(data, "Телефоны родителей", (value) => /\d/.test(value))}
+                </dd>
+              </div>
+              {["ИНН", "Адрес"].map((key) =>
                 data.profile[key] ? (
                   <div key={key}>
                     <dt>{key}</dt>
