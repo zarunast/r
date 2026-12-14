@@ -1,6 +1,7 @@
 """Служебные представления для внутреннего сайта. Все данные доступны только после входа."""
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, Query
 from fastapi.responses import FileResponse
@@ -83,7 +84,32 @@ def attach_web(app, db, session, staff, local_only, *, as_of=None):
                 "applications": stats["applications"], "applications_today": today_count,
                 "paid_contracts": paid, "overcrowded": len({g["direction"] for g in stats["groups"] if g["overcrowded"] is True}),
                 "plan_count": sum(g["seats"] is not None for g in stats["groups"]),
-                "enrolled": stats["statuses"].get("enrolled", 0)}
+                "enrolled": stats["statuses"].get("enrolled", 0), "presentation": as_of is not None}
+
+    if as_of is not None:
+        files = {
+            "initial": "PK_20260717.xlsx",
+            "final": "DO_20260901.xlsx",
+            "summary": "Итоги_приёмки_БГТУ_2026.xlsx",
+        }
+        directory = Path(__file__).resolve().parent.parent / "demo-data" / "presentation-2026"
+
+        @app.get("/presentation/snapshots/{kind}", dependencies=private)
+        def presentation_file(kind: Literal["initial", "final", "summary"]):
+            filename = files[kind]
+            return FileResponse(directory / filename, filename=filename)
+
+        @app.get("/presentation/summary", dependencies=private)
+        def presentation_summary(year: int, s=Depends(session)):
+            latest = s.scalar(select(func.max(Application.source["_snapshot_date"].as_string()))
+                              .where(Application.year == year))
+            if year != 2026 or latest != "2026-09-01":
+                return None
+            in_order = s.scalar(select(func.count(func.distinct(Application.applicant_number))).where(
+                Application.year == year, Application.status == "in_enrollment_order", svc.current_application()
+            ))
+            queue = svc.call_queue(s, year, as_of, as_of, today=as_of)
+            return {"in_order": in_order, "to_call": len({row["applicant_number"] for row in queue})}
 
     @app.get("/activities", dependencies=private)
     def activities(limit: int = Query(10, ge=1, le=100), offset: int = Query(0, ge=0), s=Depends(session)):

@@ -23,9 +23,12 @@ export function Dashboard({
   onImport: () => void;
   callCount?: number;
 }) {
-  const { year, user, demo } = useStore();
+  const { year, user, demo, download, notify, setDates } = useStore();
   const { data, loading, error } = useLoad<DashboardData>(
     `/dashboard?year=${year}`,
+  );
+  const presentation = useLoad<{ in_order: number; to_call: number } | null>(
+    data?.presentation ? `/presentation/summary?year=${year}` : null,
   );
   const firstName = user.display_name.split(" ")[0];
   const activeDemo = demo && year === 2026;
@@ -132,6 +135,51 @@ export function Dashboard({
           </a>
         ))}
       </div>
+      {presentation.data && (
+        <section className="panel presentation-snapshots">
+          <div className="panel-heading">
+            <div>
+              <h2>Выгрузки вуза за 2026 год</h2>
+              <p>Начальная выгрузка от 17 июля и итоговая от 1 сентября уже загружены.</p>
+            </div>
+          </div>
+          <div className="presentation-links">
+            {[
+              ["initial", "PK_20260717.xlsx", "17 июля · PK_20260717.xlsx"],
+              ["final", "DO_20260901.xlsx", "1 сентября · DO_20260901.xlsx"],
+              ["summary", "Итоги_приёмки_БГТУ_2026.xlsx", "Итоги 2026 · Excel"],
+            ].map(([kind, filename, label]) => (
+              <button
+                key={kind}
+                className="button"
+                onClick={() =>
+                  download(`/presentation/snapshots/${kind}`, filename).catch((failure: Error) =>
+                    notify(failure.message, "error"),
+                  )
+                }
+              >
+                <ArrowDownToLine size={16} /> {label}
+              </button>
+            ))}
+          </div>
+          <p className="presentation-caption">Скачиваемые книги содержат учебные имена и контакты.</p>
+          <div className="presentation-links">
+            <a className="button" href="#/registry/enrollment">
+              Включены в приказ · {numberFormat(presentation.data.in_order)} чел.
+            </a>
+            <a
+              className="button"
+              href="#/calls"
+              onClick={() => data && setDates({ change: data.date, payment: data.date })}
+            >
+              Кому позвонить · {numberFormat(presentation.data.to_call)} чел.
+            </a>
+            <a className="button" href="#/reports">
+              Переполненные программы · {numberFormat(data?.overcrowded ?? 0)}
+            </a>
+          </div>
+        </section>
+      )}
       <section className="quick-actions">
         <div className="section-heading">
           <h2>Быстрые действия</h2>

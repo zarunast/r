@@ -395,8 +395,9 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, front
     @app.get("/contracts/{contract_id}/document", dependencies=private)
     def default_contract_document(contract_id: int, s=Depends(session)):
         contract = svc.require(s, Contract, contract_id)
-        template = Path(__file__).with_name("templates") / "college-contract.docx"
-        return Response(svc.render_contract(s, contract, template),
+        from .contract_fields import draft_document
+
+        return Response(draft_document(s, contract),
                         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                         headers={"Content-Disposition": 'attachment; filename="college-contract.docx"'})
 

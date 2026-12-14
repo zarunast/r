@@ -161,8 +161,8 @@ function OperatorWorkspace() {
   const content =
     route === "dashboard" ? (
       <Dashboard onImport={importEpgu} callCount={calls.data?.length} />
-    ) : route === "registry" ? (
-      <Registry onImport={importEpgu} />
+    ) : route === "registry" || route === "registry/enrollment" ? (
+      <Registry key={route} onImport={importEpgu} initialStatus={route === "registry/enrollment" ? "in_enrollment_order" : ""} />
     ) : route === "rankings" ? (
       <Rankings />
     ) : route === "contracts" ? (

@@ -37,7 +37,7 @@ def test_college_workflow(tmp_path):
         contract = client.post("/contracts", json={"application_id": paid["id"], "number": "ПК-002"}).json()
         word = client.get(f"/contracts/{contract['id']}/document")
         doc = Document(BytesIO(word.content))
-        assert "Федотов Кирилл" in doc.element.xml and "Дополнительное соглашение" in doc.element.xml
+        assert "Федотов Кирилл" in doc.element.xml and "ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ" in doc.element.xml
         assert "{{" not in doc.element.xml
 
         manual = {**group, "certificate_average": "4.72", "applicant_number": "000900023"}

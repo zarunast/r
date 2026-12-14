@@ -3655,3 +3655,18 @@ tbody tr:hover {
   width: 100%;
   margin-top: 0.75rem;
 }
+
+.presentation-snapshots {
+  margin-bottom: 24px;
+}
+.presentation-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 20px 16px;
+}
+.presentation-caption {
+  margin: 0 20px 16px;
+  color: #64748b;
+  font-size: 13px;
+}

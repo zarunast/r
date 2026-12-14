@@ -25,6 +25,7 @@ export type DashboardData = {
   overcrowded: number;
   plan_count: number;
   enrolled: number;
+  presentation?: boolean;
 };
 export type Activity = {
   id: number;

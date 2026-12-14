@@ -36,12 +36,12 @@ import {
   SaveButton,
 } from "../components/ui";
 
-export function Registry({ onImport }: { onImport: () => void }) {
+export function Registry({ onImport, initialStatus = "" }: { onImport: () => void; initialStatus?: string }) {
   const { year } = useStore();
   const [search, setSearch] = useState("");
   const [direction, setDirection] = useState("");
   const [quota, setQuota] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(initialStatus);
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
