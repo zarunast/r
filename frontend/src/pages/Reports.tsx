@@ -33,6 +33,7 @@ export function Reports() {
     `/reports/statistics?year=${year}`,
   );
   const [report, setReport] = useState<"ranking" | "1c" | null>(null);
+  const [orderOpen, setOrderOpen] = useState(false);
   const groups = useLoad<Group[]>(`/catalog/groups?year=${year}`);
   const exportStats = () => {
     if (!data) return;
@@ -51,6 +52,14 @@ export function Reports() {
     notify("Статистика приёма выгружена");
   };
   const cards = [
+    {
+      title: "Приказ о зачислении",
+      description: "Сводный проект по включённым в приказ заявлениям",
+      icon: FileChartColumn,
+      type: "Word",
+      action: () => setOrderOpen(true),
+      color: "blue",
+    },
     {
       title: "Конкурсные списки",
       description: "Рейтинг по направлению и категории конкурса",
@@ -249,6 +258,7 @@ export function Reports() {
           формируются из рабочей базы после входа.
         </p>
       )}
+      {orderOpen && <EnrollmentOrderModal onClose={() => setOrderOpen(false)} />}
       {report && (
         <ReportModal
           kind={report}
@@ -371,6 +381,58 @@ function ReportModal({
           >
             <ArrowDownToLine size={17} />
             {busy ? "Формируем…" : "Скачать файл"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+
+function EnrollmentOrderModal({ onClose }: { onClose: () => void }) {
+  const { year, download, notify } = useStore();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const fields = [
+    ["order_number", "Номер приказа", "text"],
+    ["order_date", "Дата приказа", "date"],
+    ["protocol_number", "Номер протокола", "text"],
+    ["protocol_date", "Дата протокола", "date"],
+    ["enrolled_at", "Дата зачисления", "date"],
+  ];
+  return (
+    <Modal title="Сводный проект приказа о зачислении" subtitle={`Приёмная кампания ${year}`} onClose={onClose}>
+      <form onSubmit={async (event) => {
+        event.preventDefault();
+        const values = Object.fromEntries(new FormData(event.currentTarget));
+        setBusy(true);
+        setError("");
+        try {
+          await download("/reports/enrollment-order", `enrollment-order-${year}.docx`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...values, year }),
+          });
+          notify("Проект приказа выгружен");
+          onClose();
+        } catch (failure) {
+          setError((failure as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}>
+        <div className="form-grid">
+          {fields.map(([name, label, type]) => (
+            <label key={name} className="field">
+              {label}
+              <input name={name} type={type} required maxLength={100} />
+            </label>
+          ))}
+        </div>
+        {error && <ErrorState error={error} />}
+        <div className="modal-footer">
+          <button type="submit" className="button primary" disabled={busy}>
+            {busy ? "Формируем…" : "Скачать Word"}
           </button>
         </div>
       </form>

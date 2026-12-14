@@ -115,6 +115,13 @@ class EnrollmentData(Input):
     enrolled_at: date
 
 
+class ConsolidatedOrder(EnrollmentData):
+    year: int = Field(ge=2000, le=2100)
+    order_date: date
+    protocol_number: str = Field(min_length=1, max_length=100)
+    protocol_date: date
+
+
 class OrderDraft(Group):
     application_ids: list[int] = Field(min_length=1, max_length=2000)
     order_number: str = Field(min_length=1, max_length=100)
@@ -624,6 +631,21 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, *, lo
         return Response(svc.xlsx_bytes(sheets=sheets, columns=headings),
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Content-Disposition": 'attachment; filename="ranking.xlsx"'})
+
+    @app.post("/reports/enrollment-order", dependencies=private)
+    def enrollment_order(body: ConsolidatedOrder, s=Depends(session)):
+        from .enrollment_report import consolidated_document
+
+        rows = s.execute(select(Application, Applicant).join(Applicant).where(
+            Application.year == body.year,
+            or_(Application.status == "enrolled", (Application.status == "in_enrollment_order") & svc.current_application()),
+        ).order_by(Application.campaign, Application.study_form, Application.quota,
+                   Application.direction, Application.total_score.desc(), Application.applicant_number)).all()
+        if not rows:
+            raise HTTPException(404, "За выбранный год нет заявлений, включённых в приказ")
+        return Response(consolidated_document(rows, body),
+                        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        headers={"Content-Disposition": 'attachment; filename="enrollment-order.docx"'})
 
     @app.post("/reports/enrollment-draft", dependencies=private)
     def enrollment_draft(body: OrderDraft, s=Depends(session)):

@@ -16,7 +16,7 @@ copy /y requirements.txt ".venv\installed-requirements.txt" >nul || goto failed
 :load-demo
 .venv\Scripts\python.exe -m admissions.demo_bundle || goto failed
 set "LOCAL_DEMO_REGISTRATION=1"
-set "DATABASE_URL=sqlite:///data/presentation-bundled-2026.sqlite3"
+set "DATABASE_URL=sqlite:///data/presentation-2026.sqlite3"
 set "ADMISSIONS_PRESENTATION_DATE=2026-09-01"
 set "SPO_DATABASE_URL=sqlite:///практика/программа/data/practice-bundled-2026.sqlite3"
 for /f "delims=" %%s in ('.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"') do set "JWT_SECRET=%%s"

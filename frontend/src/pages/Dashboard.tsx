@@ -27,7 +27,7 @@ export function Dashboard({
   const { data, loading, error } = useLoad<DashboardData>(
     `/dashboard?year=${year}`,
   );
-  const presentation = useLoad<{ in_order: number; to_call: number } | null>(
+  const presentation = useLoad<{ in_order: number; to_call: number; has_summary: boolean } | null>(
     data?.presentation ? `/presentation/summary?year=${year}` : null,
   );
   const firstName = user.display_name.split(" ")[0];
@@ -148,7 +148,7 @@ export function Dashboard({
               ["initial", "PK_20260717.xlsx", "17 июля · PK_20260717.xlsx"],
               ["final", "DO_20260901.xlsx", "1 сентября · DO_20260901.xlsx"],
               ["summary", "Итоги_приёмки_БГТУ_2026.xlsx", "Итоги 2026 · Excel"],
-            ].map(([kind, filename, label]) => (
+            ].filter(([kind]) => kind !== "summary" || presentation.data?.has_summary).map(([kind, filename, label]) => (
               <button
                 key={kind}
                 className="button"
@@ -162,7 +162,7 @@ export function Dashboard({
               </button>
             ))}
           </div>
-          <p className="presentation-caption">Скачиваемые книги содержат учебные имена и контакты.</p>
+          <p className="presentation-caption">Книги доступны сотрудникам и содержат персональные данные.</p>
           <div className="presentation-links">
             <a className="button" href="#/registry/enrollment">
               Включены в приказ · {numberFormat(presentation.data.in_order)} чел.

@@ -1,4 +1,5 @@
 """Печатная форма проекта приказа о зачислении в вуз."""
+from collections import defaultdict
 from io import BytesIO
 
 from docx import Document
@@ -25,6 +26,19 @@ FINANCING = {
 
 
 def enrollment_document(group, entries, order_number, order_date, enrolled_at):
+    sections = {(group.campaign, group.study_form, group.quota.value): {group.direction: entries}}
+    return render_order(sections, order_number, order_date, enrolled_at, group.protocol_number, group.protocol_date)
+
+
+def consolidated_document(entries, order):
+    sections = defaultdict(lambda: defaultdict(list))
+    for app, person in entries:
+        sections[(app.campaign, app.study_form, app.quota)][app.direction].append((app, person))
+    return render_order(sections, order.order_number, order.order_date, order.enrolled_at,
+                        order.protocol_number, order.protocol_date)
+
+
+def render_order(sections, order_number, order_date, enrolled_at, protocol_number, protocol_date):
     doc = Document()
     section = doc.sections[0]
     section.page_width, section.page_height = Cm(21), Cm(29.7)
@@ -76,29 +90,42 @@ def enrollment_document(group, entries, order_number, order_date, enrolled_at):
     metadata.paragraph_format.tab_stops.add_tab_stop(Cm(8.4), WD_TAB_ALIGNMENT.CENTER)
     metadata.paragraph_format.tab_stops.add_tab_stop(Cm(16.8), WD_TAB_ALIGNMENT.RIGHT)
     metadata.paragraph_format.keep_with_next = True
-    form = group.study_form.lower()
-    form = {"очная": "очной", "очно-заочная": "очно-заочной", "заочная": "заочной"}.get(form, form)
-    level = PROGRAMS.get(group.campaign.strip().lower())
-    program_type = f"образовательные программы {level}" if level else "образовательные программы высшего образования"
-    subject = doc.add_paragraph(f"О зачислении на первый курс\n{form} формы обучения на\n{program_type}")
+    subject = doc.add_paragraph("О зачислении на первый курс")
     subject.paragraph_format.space_after = Pt(16)
     subject.paragraph_format.keep_with_next = True
 
-    protocol_date = f"{group.protocol_date:%d.%m.%Y}" if group.protocol_date else "__________"
-    protocol_number = group.protocol_number or "____"
-    body(f"На основании решения приёмной комиссии от {protocol_date} г. (протокол № {protocol_number})")
+    protocol_date_text = f"{protocol_date:%d.%m.%Y}" if protocol_date else "__________"
+    body(f"На основании решения приёмной комиссии от {protocol_date_text} г. "
+         f"(протокол № {protocol_number or '____'})")
     doc.add_paragraph().add_run("ПРИКАЗЫВАЮ:").bold = True
-    financing = FINANCING[group.quota.value]
-    body(f"1. Зачислить с {enrolled_at:%d.%m.%Y} г. на первый курс {form} формы обучения "
-         f"{financing} на {program_type} поступающих, указанных в приложении 1 к настоящему приказу.")
-    body("2. Управлению делопроизводством довести приказ до сведения структурных подразделений университета.")
+    for index, (campaign, study_form, quota) in enumerate(sections, 1):
+        form = study_form.lower()
+        form = {"очная": "очной", "очно-заочная": "очно-заочной", "заочная": "заочной"}.get(form, form)
+        level = PROGRAMS.get(campaign.strip().lower(), "высшего образования")
+        body(f"{index}. Зачислить с {enrolled_at:%d.%m.%Y} г. на первый курс {form} формы обучения "
+             f"{FINANCING[quota]} на образовательные программы {level} поступающих, "
+             f"указанных в приложении {index} к настоящему приказу.")
+    body(f"{len(sections) + 1}. Управлению делопроизводством довести приказ до сведения структурных подразделений университета.")
     signatures()
 
-    heading = doc.add_paragraph(f"продолжение приказа\n№ {order_number} от {order_date:%d.%m.%Y}\n\nПриложение 1")
-    heading.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    heading.paragraph_format.page_break_before = True
-    heading.paragraph_format.keep_with_next = True
-    centered(group.direction, bold=True)
+    for index, directions in enumerate(sections.values(), 1):
+        heading = doc.add_paragraph(
+            f"продолжение приказа\n№ {order_number} от {order_date:%d.%m.%Y}\n\nПриложение {index}"
+        )
+        heading.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        heading.paragraph_format.page_break_before = True
+        heading.paragraph_format.keep_with_next = True
+        for direction, entries in directions.items():
+            centered(direction, bold=True)
+            add_table(doc, entries)
+        doc.add_paragraph(f"Итого по приложению: {sum(map(len, directions.values()))}")
+        signatures()
+    output = BytesIO()
+    doc.save(output)
+    return output.getvalue()
+
+
+def add_table(doc, entries):
     table = doc.add_table(rows=1, cols=3)
     table.style = "Table Grid"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -124,8 +151,3 @@ def enrollment_document(group, entries, order_number, order_date, enrolled_at):
             paragraph.paragraph_format.space_after = Pt(1)
             paragraph.paragraph_format.keep_with_next = row_index == 0
             paragraph.add_run(value).bold = row_index == 0
-    doc.add_paragraph(f"Итого по приложению: {len(entries)}")
-    signatures()
-    output = BytesIO()
-    doc.save(output)
-    return output.getvalue()
