@@ -1,3 +1,4 @@
+import { PhoneInput } from "../components/PhoneInput";
 import { useState, type FormEvent } from "react";
 import {
   ArrowUpRight,
@@ -651,11 +652,7 @@ function EditApplicant({
         </label>
         <label className="field">
           Телефон
-          <input
-            name="phone"
-            type="tel"
-            defaultValue={String(person.profile["Телефон"] || "")}
-          />
+          <PhoneInput name="phone" defaultValue={String(person.profile["Телефон"] || "")} />
         </label>
         <label className="field">
           Электронная почта
@@ -760,7 +757,7 @@ function NewApplicant({
           </label>
           <label className="field">
             Телефон
-            <input name="phone" type="tel" placeholder="+7 (___) ___-__-__" />
+            <PhoneInput name="phone" />
           </label>
           <label className="field">
             Электронная почта

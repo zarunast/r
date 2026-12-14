@@ -1,3 +1,4 @@
+import { PhoneInput } from "../components/PhoneInput";
 import { useState } from "react";
 import {
   ArrowDownToLine,
@@ -392,7 +393,11 @@ function CompleteContract({ id }: { id: number }) {
         {data?.map(({ key, label, value }) => (
           <label className="field" key={key}>
             {label}
-            <input name={key} required maxLength={240} defaultValue={value} />
+            {key === "student_phone" || key === "customer_phone" ? (
+              <PhoneInput name={key} required defaultValue={value} />
+            ) : (
+              <input name={key} required maxLength={240} defaultValue={value} />
+            )}
           </label>
         ))}
       </div>
