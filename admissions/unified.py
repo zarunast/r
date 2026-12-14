@@ -63,8 +63,14 @@ def create_app():
     async def launch_status(_request):
         return PlainTextResponse("bgtu-unified")
 
+    launch_id = os.environ.get("ADMISSIONS_LAUNCH_ID", "")
+
+    async def launch_instance(_request):
+        return PlainTextResponse(launch_id)
+
     return Starlette(routes=[
         Route("/launch-status", launch_status),
+        Route("/launch-instance", launch_instance),
         Route("/", select_level),
         Mount("/spo", app=college),
         Mount("/", app=university),
