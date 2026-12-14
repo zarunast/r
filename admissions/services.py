@@ -196,13 +196,15 @@ def reconcile_payments(session, file, actor):
         workbook.close()
 
 
-def call_queue(session, year, change_deadline, payment_deadline, today=None):
+def call_queue(session, year, change_deadline, payment_deadline, today=None, *, review=False):
     today = today or moscow_today()
     reasons = []
-    if change_deadline - timedelta(days=7) <= today <= change_deadline:
+    if change_deadline and change_deadline - timedelta(days=7) <= today <= change_deadline:
         reasons.append("direction_deadline")
-    if payment_deadline - timedelta(days=7) <= today <= payment_deadline:
+    if payment_deadline and payment_deadline - timedelta(days=7) <= today <= payment_deadline:
         reasons.append("payment_deadline")
+    if review:
+        reasons.append("review_application")
     if not reasons:
         return []
     last_result = (select(Call.result).where(Call.application_id == Application.id)
@@ -212,7 +214,7 @@ def call_queue(session, year, change_deadline, payment_deadline, today=None):
         Application.priority, Applicant.profile["Телефон"].as_string(), Contract.stage, last_result,
     ).join(Applicant).outerjoin(Contract).where(
         Application.year == year, Application.quota == Quota.PAID.value,
-        Application.status.in_(ELIGIBLE), current_application(),
+        Application.status.in_((*ELIGIBLE, "new", "pending") if review else ELIGIBLE), current_application(),
         Contract.paid.is_not(True),
         (Contract.stage.is_(None)) | (Contract.stage != "cancelled"),
         (last_result.is_(None)) | (last_result != "declined"),
@@ -246,6 +248,12 @@ def statistics(session, year):
                         "active": active_counts.get((d, c, f, q), 0), "seats": plans.get((d, c, f, q)),
                         "overcrowded": active_counts.get((d, c, f, q), 0) > plans[(d, c, f, q)]
                         if (d, c, f, q) in plans else None} for d, c, f, q, count in groups]}
+
+
+def ranking_sheet_title(index, direction):
+    # Excel ограничивает длину имени листа и набор допустимых символов.
+    label = re.sub(r"[\[\]:*?/\\]", " ", direction).strip(" '")
+    return f"{index:02d} {label}"[:31].rstrip(" '")
 
 
 def xlsx_bytes(rows=None, *, sheets=None, columns=None):

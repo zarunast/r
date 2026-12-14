@@ -12,6 +12,7 @@ import { jsonBody, saveFile, useLoad, useStore } from "../store";
 import {
   numberFormat,
   params,
+  certificateFormat,
   quotaLabels,
   statusLabels,
   type Group,
@@ -61,6 +62,8 @@ export function Rankings() {
   const rows = data?.lists[quota] || [];
   const seatCount = data?.seats[quota];
   const boundary = seatCount ? rows[seatCount - 1]?.score : undefined;
+  const formatScore = (score: number) =>
+    group?.campaign === "СПО" ? certificateFormat(score) : score.toLocaleString("ru-RU");
   const exportRows = () =>
     rows.map((r: Rank) => ({
       Место: r.rank,
@@ -88,14 +91,14 @@ export function Rankings() {
         </button>
         <button
           className="button primary"
-          disabled={!rows.length}
+          disabled={demo ? !rows.length : !catalog.data?.length}
           onClick={async () => {
             try {
               if (demo) csvFile(exportRows(), "Конкурсный список.csv");
               else
                 await download(
-                  `/reports/ranking?${query}&quota=${quota}&format=xlsx`,
-                  "Конкурсный список.xlsx",
+                  `/reports/ranking-workbook?year=${year}`,
+                  "Конкурсные списки.xlsx",
                 );
               notify("Рейтинг выгружен");
             } catch (e) {
@@ -104,7 +107,7 @@ export function Rankings() {
           }}
         >
           <ArrowDownToLine size={17} />
-          {demo ? "Экспорт CSV" : "Экспорт Excel"}
+          {demo ? "Экспорт CSV" : "Все направления · Excel"}
         </button>
       </PageHeading>
       <section className="panel ranking-controls">
@@ -144,7 +147,7 @@ export function Rankings() {
             <CircleHelp size={13} />
           </span>
           <strong>
-            {boundary == null ? "—" : boundary.toLocaleString("ru-RU")}
+            {boundary == null ? "—" : formatScore(boundary)}
           </strong>
         </div>
         <span className="ranking-hint">
@@ -218,7 +221,7 @@ export function Rankings() {
                     <td className="mono muted">{row.applicant_number}</td>
                     <td>
                       <strong className="score-label">
-                        {row.score.toLocaleString("ru-RU")}
+                        {formatScore(row.score)}
                       </strong>
                     </td>
                     <td className="center">{row.priority}</td>

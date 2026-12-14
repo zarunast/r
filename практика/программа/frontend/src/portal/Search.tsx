@@ -1,3 +1,4 @@
+import { certificateFormat } from "../types";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -255,7 +256,7 @@ export function ApplicantSearch({
                     </div>
                     <div>
                       <strong>
-                        {item.score}
+                        {item.campaign === "СПО" ? certificateFormat(item.score) : item.score}
                         <small>баллов</small>
                       </strong>
                       <span>Итог конкурса</span>

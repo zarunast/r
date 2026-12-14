@@ -1,7 +1,7 @@
 from contextlib import contextmanager
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, update
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 
@@ -34,8 +34,15 @@ class Database:
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
 
     def create_schema(self):
-        from . import models  # noqa: F401
+        from .models import Application
         Base.metadata.create_all(self.engine)
+        with self.engine.begin() as connection:
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
+            if connection.exec_driver_sql("PRAGMA user_version").scalar_one() < 1:
+                connection.execute(update(Application).where(Application.campaign == "СПО").values(
+                    total_score=Application.total_score * 100
+                ))
+                connection.exec_driver_sql("PRAGMA user_version = 1")
 
     @contextmanager
     def uow(self):

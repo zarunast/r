@@ -23,11 +23,13 @@ type CallHistoryEntry = {
   comment: string;
 };
 
-export function Calls() {
+export function Calls({ review = false }: { review?: boolean }) {
   const { year, demo, user, dates, setDates } = useStore();
   const { change, payment } = dates;
   const { data, loading, error } = useLoad<CallItem[]>(
-    change && payment
+    review
+      ? `/calls/queue?${params({ year, review: "true" })}`
+      : change && payment
       ? `/calls/queue?${params({ year, change_deadline: change, payment_deadline: payment })}`
       : null,
   );
@@ -89,6 +91,7 @@ export function Calls() {
         </label>
       </div>
       <div className="notice-inline">
+        {review && <p>Проверка заявлений после импорта. Приоритеты рассчитаны по данным реестра.</p>}
         Приоритет учитывает согласие, выбор направления и этап договора. Это
         оценка интереса, а не вероятность поступления.
         {demo &&
@@ -108,15 +111,15 @@ export function Calls() {
           <ErrorState error={error} />
         ) : loading ? (
           <Busy />
-        ) : !change || !payment ? (
+        ) : !review && (!change || !payment) ? (
           <Empty
             title="Укажите сроки кампании"
             text="Введите фактические даты изменения направления и закрытия оплаты, чтобы сформировать очередь."
           />
         ) : !data?.length ? (
           <Empty
-            title="Звонков на выбранные сроки нет"
-            text="Очередь появляется в последнюю неделю перед сроком. Оплаченные договоры и отказы исключаются."
+            title={review ? "Заявлений для обзвона нет" : "Звонков на выбранные сроки нет"}
+            text={review ? "Проверьте, есть ли действующие платные заявления, по которым нужна оплата." : "Очередь появляется в последнюю неделю перед сроком. Оплаченные договоры и отказы исключаются."}
           />
         ) : (
           <div className="table-scroll">

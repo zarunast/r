@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { CheckCircle2, FileSpreadsheet, UploadCloud, X } from "lucide-react";
-import { useStore } from "../store";
+import { useLoad, useStore } from "../store";
 import type { ImportReport } from "../types";
 import { numberFormat } from "../types";
 import { ErrorState, Modal, SaveButton } from "./ui";
@@ -27,6 +27,9 @@ export function ImportModal({
       }
     | null
   >(null);
+  const priorities = useLoad<{ high: number; medium: number; normal: number }>(
+    report && kind === "epgu" && !demo ? `/calls/queue?year=${year}&review=true&summary=true` : null,
+  );
   const input = useRef<HTMLInputElement>(null);
   const choose = (f?: File) => {
     if (!f) return;
@@ -107,7 +110,18 @@ export function ImportModal({
               ))}
             </div>
           )}
+          {priorities.data && (
+            <p className="notice-inline" role="status">
+              Приоритеты обзвона · высокий {numberFormat(priorities.data.high)} ·
+              средний {numberFormat(priorities.data.medium)} · обычный {numberFormat(priorities.data.normal)}
+            </p>
+          )}
           <div className="modal-footer">
+            {kind === "epgu" && (
+              <a className="button" href="#/calls/import" onClick={onClose}>
+                Приоритеты обзвона
+              </a>
+            )}
             <button className="button primary" onClick={onClose}>
               Готово
             </button>

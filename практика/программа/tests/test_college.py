@@ -26,7 +26,7 @@ def test_college_workflow(tmp_path):
         assert ranked[0]["score"] == 4.83
         endpoint = f"/applications/{application['id']}"
         assert client.patch(endpoint, json={"certificate_average": "5,01"}).status_code == 400
-        assert client.patch(endpoint, json={"certificate_average": "4,91"}).json()["total_score"] == 491
+        assert client.patch(endpoint, json={"certificate_average": "4,91235"}).json()["total_score"] == 49124
         order = {"order_number": "ПК-01", "enrolled_at": "2026-09-01"}
         assert client.post(endpoint + "/enroll", json=order).status_code == 400
         assert client.put("/seat-plans", json={**group, "quota": "general", "seats": 1}).status_code == 200

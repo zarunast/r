@@ -316,10 +316,9 @@ def test_workbook_draft_and_contract_payment(web):
     assert workbook.status_code == 200
     excel = load_workbook(io.BytesIO(workbook.content), read_only=True)
     try:
-        assert len(excel.sheetnames) == 5
-        assert list(excel["Основной конкурс"].values)[1][:4] == ("ИТ", "бак", "Очная", 1)
-        assert list(excel["Платное обучение"].values)[1][0] == "Физика"
-        assert len(list(excel["Особая квота"].values)) == 1
+        assert excel.sheetnames == ["01 ИТ", "02 Физика"]
+        assert list(excel["01 ИТ"].values)[1][:4] == ("ИТ", "бак", "Очная", 1)
+        assert list(excel["02 Физика"].values)[1][0] == "Физика"
     finally:
         excel.close()
 

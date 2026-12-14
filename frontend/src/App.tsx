@@ -167,8 +167,8 @@ function OperatorWorkspace() {
       <Rankings />
     ) : route === "contracts" ? (
       <Contracts onPayments={() => setImportKind("payments")} />
-    ) : route === "calls" ? (
-      <Calls />
+    ) : route === "calls" || route === "calls/import" ? (
+      <Calls key={route} review={route === "calls/import"} />
     ) : route === "reports" ? (
       <Reports />
     ) : route === "activity" ? (

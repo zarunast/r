@@ -438,7 +438,8 @@ function ReportModal({
           try {
             if (kind === "ranking")
               await download(
-                `/reports/ranking?${params({ year, ...groups[index], quota, format })}`,
+                format === "xlsx" ? `/reports/ranking-workbook?year=${year}`
+                  : `/reports/ranking?${params({ year, ...groups[index], quota, format })}`,
                 `Конкурсный список ${year}.${format}`,
               );
             else
@@ -455,7 +456,10 @@ function ReportModal({
           }
         }}
       >
-        {kind === "ranking" ? (
+        {kind === "ranking" && format === "xlsx" && (
+          <p className="notice-inline">Все направления в одной книге, по одному листу на направление.</p>
+        )}
+        {kind === "ranking" && format === "pdf" && (
           <>
             <GroupPicker groups={groups} index={index} onChange={setIndex} />
             <label className="field">
@@ -469,7 +473,8 @@ function ReportModal({
               </select>
             </label>
           </>
-        ) : (
+        )}
+        {kind === "1c" && (
           <div className="notice-inline">
             В пакет включаются только абитуриенты с внесённым приказом о
             зачислении. Файл содержит персональные данные и предназначен для

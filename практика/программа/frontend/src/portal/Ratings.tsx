@@ -1,3 +1,4 @@
+import { certificateFormat } from "../types";
 import { useEffect, useState } from "react";
 import {
   ArrowDownToLine,
@@ -268,7 +269,7 @@ export function PublicRatings({
                       )}
                     </td>
                     <td>
-                      <strong>{row.score}</strong>
+                      <strong>{selected?.campaign === "СПО" ? certificateFormat(row.score) : row.score}</strong>
                       <small className="p-points-label"> баллов</small>
                     </td>
                     <td>

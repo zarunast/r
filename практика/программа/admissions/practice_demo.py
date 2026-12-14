@@ -65,7 +65,7 @@ def seed(url=None):
                 session.flush()
                 group = {"year": 2026, "campaign": "СПО", "direction": DIRECTIONS[direction],
                          "study_form": "Очная", "quota": quota}
-                app = Application(**group, applicant_number=number, consent=True, total_score=grade,
+                app = Application(**group, applicant_number=number, consent=True, total_score=grade * 100,
                                   source={"Средний балл аттестата": str(grade / 100),
                                           "Дата получения документов": moscow_today().isoformat()})
                 if index == 8:
@@ -83,6 +83,15 @@ def seed(url=None):
             seed_extended_demo(session)
     finally:
         db.engine.dispose()
+
+
+def demo_contacts(number):
+    digits = "".join(filter(str.isdecimal, str(number)))[-7:].zfill(7)
+    languages = ("Английский", "Немецкий", "Французский", "Английский, немецкий")
+    return {
+        "Изучаемый язык": languages[int(digits) % len(languages)],
+        "Телефоны родителей": f"Мать: +7002{digits}\nОтец: +7003{digits}",
+    }
 
 
 def seed_extended_demo(session):
@@ -106,6 +115,10 @@ def seed_extended_demo(session):
 
     session.flush()
     numbers = [number for number, _ in people]
+    for person in session.scalars(select(Applicant).where(Applicant.number.in_(numbers))):
+        contacts = demo_contacts(person.number)
+        if any(key not in person.profile for key in contacts):
+            person.profile = {**contacts, **person.profile}
     existing_apps = session.scalars(select(Application).where(
         Application.applicant_number.in_(numbers)).filter_by(
             year=2026, campaign="СПО").order_by(Application.id)).all()
@@ -149,7 +162,7 @@ def seed_extended_demo(session):
         grade = 315 + index * 29 % 185
         new_budget.append(Application(
             applicant_number=number, year=2026, campaign="СПО", direction=direction, study_form="Очная",
-            quota="general", priority=1, total_score=grade, consent=(index // 6) % 3 != 0,
+            quota="general", priority=1, total_score=grade * 100, consent=(index // 6) % 3 != 0,
             source={"Средний балл аттестата": str(grade / 100), "Дата получения документов": today},
         ))
 
@@ -179,14 +192,14 @@ def seed_extended_demo(session):
         if app is None:
             primary = primary_apps.get(number)
             direction = primary.direction if primary else CURRENT_DIRECTIONS[(index - 9) % len(CURRENT_DIRECTIONS)]
-            grade = primary.total_score if primary else 315 + index * 29 % 185
+            grade = primary.total_score if primary else (315 + index * 29 % 185) * 100
             # A withdrawn application may already occupy this exact key.
             if (number, direction, "paid", "Очная") in app_keys:
                 continue
             app = Application(
                 applicant_number=number, year=2026, campaign="СПО", direction=direction, study_form="Очная",
                 quota="paid", priority=2 if primary else 1, total_score=grade, consent=index % 3 != 0,
-                source={"Средний балл аттестата": str(grade / 100), "Дата получения документов": today},
+                source={"Средний балл аттестата": str(grade / 10_000), "Дата получения документов": today},
             )
             session.add(app)
             session.flush()

@@ -166,6 +166,8 @@ export const callLabels: Record<string, string> = {
   declined: "Отказ",
   confirmed: "Подтвердил",
 };
+export const certificateFormat = (n: number) =>
+  n.toLocaleString("ru-RU", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 export const numberFormat = (n: number) =>
   new Intl.NumberFormat("ru-RU").format(n);
 export const fullName = (p: {

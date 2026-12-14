@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { jsonBody, useDebounce, useLoad, useStore } from "../store";
 import {
+  certificateFormat,
   fullName,
   initials,
   numberFormat,
@@ -242,7 +243,7 @@ export function Registry({ onImport }: { onImport: () => void }) {
                       <span className="score-label">
                         {person.best_score === null
                           ? "—"
-                          : numberFormat(person.best_score)}
+                          : certificateFormat(person.best_score)}
                       </span>
                     </td>
                     <td>
@@ -278,13 +279,14 @@ export function Registry({ onImport }: { onImport: () => void }) {
 }
 
 function collegeProfileValue(person: PersonDetail, key: string, hasValue: (value: string) => boolean) {
-  const values = [
-    String(person.profile[key] ?? "").trim(),
-    ...person.applications
-      .filter((application) => application.campaign === "СПО")
-      .map((application) => application.source?.[key]?.trim() ?? ""),
-  ];
-  return values.find(hasValue) ?? "Не указаны";
+  if (Object.prototype.hasOwnProperty.call(person.profile, key)) {
+    const value = String(person.profile[key] ?? "").trim();
+    return hasValue(value) ? value : "";
+  }
+  return person.applications
+    .filter((application) => application.campaign === "СПО")
+    .map((application) => application.source?.[key]?.trim() ?? "")
+    .find(hasValue) ?? "";
 }
 
 export function ApplicantCard({
@@ -386,13 +388,13 @@ export function ApplicantCard({
               <div>
                 <dt>Изучавшиеся языки</dt>
                 <dd style={{ whiteSpace: "pre-line" }}>
-                  {collegeProfileValue(data, "Изучаемый язык", Boolean)}
+                  {collegeProfileValue(data, "Изучаемый язык", Boolean) || "Не указаны"}
                 </dd>
               </div>
               <div>
                 <dt>Телефоны родителей</dt>
                 <dd style={{ whiteSpace: "pre-line" }}>
-                  {collegeProfileValue(data, "Телефоны родителей", (value) => /\d/.test(value))}
+                  {collegeProfileValue(data, "Телефоны родителей", (value) => /\d/.test(value)) || "Не указаны"}
                 </dd>
               </div>
               {["ИНН", "Адрес"].map((key) =>
@@ -448,10 +450,9 @@ export function ApplicantCard({
                   <div className="application-score">
                     <strong>
                       {a.campaign === "СПО"
-                        ? (a.source?.["Средний балл аттестата"]?.replace(
-                            ".",
-                            ",",
-                          ) ?? "—")
+                        ? (a.source?.["Средний балл аттестата"]
+                            ? certificateFormat(Number(a.source["Средний балл аттестата"].replace(",", ".")))
+                            : "—")
                         : a.total_score}
                     </strong>
                     <span>
@@ -613,6 +614,8 @@ function EditApplicant({
                 profile: {
                   Телефон: form.get("phone"),
                   Почта: form.get("email"),
+                  "Изучаемый язык": form.get("language"),
+                  "Телефоны родителей": form.get("parent_phones"),
                 },
               },
               "PATCH",
@@ -657,6 +660,14 @@ function EditApplicant({
             defaultValue={String(person.profile["Почта"] || "")}
           />
         </label>
+        <label className="field">
+          Изучавшиеся языки
+          <input name="language" defaultValue={collegeProfileValue(person, "Изучаемый язык", Boolean)} />
+        </label>
+        <label className="field">
+          Телефоны родителей
+          <textarea name="parent_phones" rows={2} defaultValue={collegeProfileValue(person, "Телефоны родителей", (value) => /\d/.test(value))} />
+        </label>
       </div>
       {error && <ErrorState error={error} />}
       <div className="modal-footer">
@@ -678,7 +689,7 @@ function CertificateAverageField({ defaultValue }: { defaultValue?: string }) {
         type="number"
         min="2"
         max="5"
-        step="0.01"
+        step="any"
         defaultValue={defaultValue}
         required
         aria-invalid={Boolean(message)}
@@ -691,9 +702,7 @@ function CertificateAverageField({ defaultValue }: { defaultValue?: string }) {
           else if (state.valueMissing)
             setMessage("Укажите средний балл аттестата.");
           else if (state.rangeUnderflow || state.rangeOverflow)
-            setMessage("Введите средний балл от 2,00 до 5,00.");
-          else if (state.stepMismatch)
-            setMessage("Укажите не более двух знаков после запятой.");
+            setMessage("Введите средний балл от 2,0000 до 5,0000.");
           else setMessage("Проверьте средний балл аттестата.");
           if (
             field.form?.querySelector(

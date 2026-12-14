@@ -8,7 +8,7 @@ import re
 from openpyxl import load_workbook
 from sqlalchemy import select
 
-from .college import campaign_name, certificate_points, is_college
+from .college import CERTIFICATE_SCALE, campaign_name, certificate_points, is_college
 from .models import Applicant, Application, Quota, now
 
 
@@ -147,7 +147,7 @@ def read_college_ranking(ws, header, rows, header_line, year, report):
             score = certificate_points(grade) if grade else 0
             raw = {text(k): text(v) for k, v in zip(header, row) if k and v is not None}
             if grade:
-                raw["Средний балл аттестата"] = str(score / 100)
+                raw["Средний балл аттестата"] = str(score / CERTIFICATE_SCALE)
             profile = {k: get(k) for k in ("Дата рождения", "ИНН", "СНИЛС", "Паспорт", "Адрес", "Школа",
                                              "Телефон", "Телефоны родителей", "Изучаемый язык") if get(k)}
             person = dict(number=number, surname=get("Фамилия"), first_name=get("Имя"),
@@ -263,7 +263,7 @@ def read_epgu(path, year, sheet=None):
                 if is_college(campaign):
                     profile.update({k: raw[k] for k in ("Изучаемый язык", "Телефоны родителей") if raw.get(k)})
                     score = certificate_points(get("certificate_average"))
-                    raw["Средний балл аттестата"] = str(score / 100)
+                    raw["Средний балл аттестата"] = str(score / CERTIFICATE_SCALE)
                 else:
                     score = integer(get("total_score"), "Сумма баллов")
                 app = dict(applicant_number=number, year=year, campaign=campaign,

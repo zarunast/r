@@ -68,12 +68,12 @@ let applications: Application[] = people.flatMap((p, i) =>
     quota: (i % 4 === 0 ? "paid" : "general") as Quota,
     priority: j + 1,
     status: i % 7 === 0 ? "pending" : "participating",
-    total_score: Math.round((p.best_score ?? 0) * 100) - j * 2,
+    total_score: Math.round((p.best_score ?? 0) * 10_000) - j * 200,
     source: {
       "Средний балл аттестата": (
-        (Math.round((p.best_score ?? 0) * 100) - j * 2) /
-        100
-      ).toFixed(2),
+        (Math.round((p.best_score ?? 0) * 10_000) - j * 200) /
+        10_000
+      ).toFixed(4),
     },
     achievements: 0,
     exams: {},
@@ -256,10 +256,10 @@ export async function demoRequest<T>(
     applications.push({
       ...a,
       id: Date.now(),
-      total_score: a.campaign === "СПО" ? Math.round(score * 100) : score,
+      total_score: a.campaign === "СПО" ? Math.round(score * 10_000) : score,
       source:
         a.campaign === "СПО"
-          ? { "Средний балл аттестата": score.toFixed(2) }
+          ? { "Средний балл аттестата": score.toFixed(4) }
           : {},
       exams: a.exam_scores,
       status: "participating",
@@ -354,7 +354,7 @@ export async function demoRequest<T>(
             return {
               applicant_number: a.applicant_number,
               application_id: a.id,
-              score: a.campaign === "СПО" ? a.total_score / 100 : a.total_score,
+              score: a.campaign === "СПО" ? a.total_score / 10_000 : a.total_score,
               rank,
               full_name: fullName(
                 people.find((p) => p.number === a.applicant_number)!,

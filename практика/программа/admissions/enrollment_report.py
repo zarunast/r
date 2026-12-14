@@ -10,6 +10,7 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
 from sqlalchemy import select
 
+from .college import display_score
 from .models import Applicant, Application
 
 ORDER_NUMBER = Application.source["enrollment_order"].as_string()
@@ -152,7 +153,7 @@ def enrollment_document(session, year, order_number, order_date, protocol_number
             headers = ("№\nп/п", "СНИЛС" if has_snils else "СНИЛС / номер ЕПГУ", "Средний балл\nаттестата")
             rows = [headers, *(
                 (f"{number}.", str(person.profile.get("СНИЛС") or f"ЕПГУ {person.number}"),
-                 f"{app.total_score // 100},{app.total_score % 100:02d}00")
+                 f"{display_score(app):.4f}".replace(".", ","))
                 for number, (app, person) in enumerate(entries, 1)
             )]
             for row_index, values in enumerate(rows):

@@ -567,8 +567,15 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, *, lo
             return svc.reconcile_payments(s, path, user.login)
 
     @app.get("/calls/queue", dependencies=private)
-    def calls(year: int, change_deadline: date, payment_deadline: date, s=Depends(session)):
-        return svc.call_queue(s, year, change_deadline, payment_deadline, today=as_of)
+    def calls(year: int, change_deadline: date | None = None, payment_deadline: date | None = None,
+              review: bool = False, summary: bool = False, s=Depends(session)):
+        queue = svc.call_queue(s, year, change_deadline, payment_deadline, today=as_of, review=review)
+
+        if not summary:
+            return queue
+        high = sum(row["priority_score"] >= 65 for row in queue)
+        medium = sum(40 <= row["priority_score"] < 65 for row in queue)
+        return {"high": high, "medium": medium, "normal": len(queue) - high - medium}
 
     @app.post("/calls", dependencies=private, status_code=201)
     def log_call(body: CallData, user=Depends(staff), s=Depends(session)):
@@ -615,8 +622,10 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, *, lo
     @app.get("/reports/ranking-workbook", dependencies=private)
     def ranking_workbook(year: int, s=Depends(session)):
         headings = ["Направление", "Кампания", "Форма обучения",
-                    "Место", "Номер ЕПГУ", "ФИО", "Баллы", "Приоритет", "Согласие"]
-        by_quota = {quota: [] for quota in svc.QUOTA_TITLES}
+                    "Место", "Номер ЕПГУ", "ФИО", "Баллы", "Приоритет", "Согласие", "Категория"]
+        by_direction = {direction: [] for direction in s.scalars(
+            select(Application.direction).where(Application.year == year).distinct().order_by(Application.direction)
+        )}
         group_columns = (Application.direction, Application.campaign, Application.study_form, Application.quota)
         rows = s.execute(select(
             *group_columns, Application.applicant_number, Application.total_score,
@@ -635,10 +644,11 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, *, lo
                     place = index
                     previous = tie
                 name = " ".join(filter(None, (surname, first_name, patronymic)))
-                by_quota[quota].append(dict(zip(headings, (
-                    direction, campaign, study_form, place, number, name, score, priority, "Да" if consent else "Нет",
+                by_direction[direction].append(dict(zip(headings, (
+                    direction, campaign, study_form, place, number, name, score, priority, "Да" if consent else "Нет", svc.QUOTA_TITLES[quota],
                 ))))
-        sheets = [(svc.QUOTA_TITLES[quota], rows) for quota, rows in by_quota.items()]
+        sheets = [(svc.ranking_sheet_title(index, direction), rows)
+                  for index, (direction, rows) in enumerate(by_direction.items(), 1)] or [("Конкурсные списки", [])]
         return Response(svc.xlsx_bytes(sheets=sheets, columns=headings),
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Content-Disposition": 'attachment; filename="ranking.xlsx"'})

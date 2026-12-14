@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
-from .college import campaign_name, certificate_points, display_score, is_college
+from .college import CERTIFICATE_SCALE, campaign_name, certificate_points, display_score, is_college
 from .db import Database
 from .importer import import_epgu
 from .models import Applicant, Application, Call, Contract, ContractEvent, Quota, SeatPlan, User, now
@@ -128,7 +128,7 @@ def application_from_body(body):
         if body.exam_scores:
             score_values(body.exam_scores, 0)
         points = certificate_points(body.certificate_average)
-        values.update(total_score=points, source={"Средний балл аттестата": str(points / 100)})
+        values.update(total_score=points, source={"Средний балл аттестата": str(points / CERTIFICATE_SCALE)})
     else:
         values["total_score"] = score_values(body.exam_scores, body.achievements)
     return Application(**values)
@@ -327,7 +327,7 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, front
             average = values.pop("certificate_average", None)
             if average is not None:
                 obj.total_score = certificate_points(average)
-                obj.source = {**obj.source, "Средний балл аттестата": str(obj.total_score / 100)}
+                obj.source = {**obj.source, "Средний балл аттестата": str(obj.total_score / CERTIFICATE_SCALE)}
             if "exam_scores" in values:
                 exams = values.pop("exam_scores")
                 if exams:
@@ -415,8 +415,15 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, front
             return svc.reconcile_payments(s, path, user.login)
 
     @app.get("/calls/queue", dependencies=private)
-    def calls(year: int, change_deadline: date, payment_deadline: date, s=Depends(session)):
-        return svc.call_queue(s, year, change_deadline, payment_deadline)
+    def calls(year: int, change_deadline: date | None = None, payment_deadline: date | None = None,
+              review: bool = False, summary: bool = False, s=Depends(session)):
+        queue = svc.call_queue(s, year, change_deadline, payment_deadline, review=review)
+
+        if not summary:
+            return queue
+        high = sum(row["priority_score"] >= 65 for row in queue)
+        medium = sum(40 <= row["priority_score"] < 65 for row in queue)
+        return {"high": high, "medium": medium, "normal": len(queue) - high - medium}
 
     @app.get("/calls/history", dependencies=private)
     def call_history(year: int, s=Depends(session)):
@@ -480,6 +487,23 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, front
     @app.get("/reports/statistics", dependencies=private)
     def stats(year: int, s=Depends(session)):
         return svc.statistics(s, year)
+
+    @app.get("/reports/ranking-workbook", dependencies=private)
+    def ranking_workbook(year: int, s=Depends(session)):
+        groups = s.execute(select(Application.direction, Application.campaign, Application.study_form)
+                           .where(Application.year == year).distinct().order_by(
+                               Application.direction, Application.campaign, Application.study_form))
+        by_direction = {}
+        for direction, campaign, form in groups:
+            records = by_direction.setdefault(direction, [])
+            for quota_rows in svc.all_rankings(s, year, direction, campaign, form).values():
+                records.extend({**row, "Форма обучения": form, "Уровень": campaign}
+                               for row in svc.ranking_report_rows(quota_rows, campaign))
+        sheets = [(svc.ranking_sheet_title(index, direction), records)
+                  for index, (direction, records) in enumerate(by_direction.items(), 1)] or [("Конкурсные списки", [])]
+        return Response(svc.xlsx_bytes([], ranking_sheets=sheets),
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": 'attachment; filename="ranking.xlsx"'})
 
     @app.get("/reports/ranking", dependencies=private)
     def report(year: int, direction: str, campaign: str, study_form: str, quota: Quota,

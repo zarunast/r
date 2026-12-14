@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 import io
 import json
 import os
+import re
 import sqlite3
 from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement, tostring
@@ -172,16 +173,18 @@ def reconcile_payments(session, file, actor):
         workbook.close()
 
 
-def call_queue(session, year, change_deadline, payment_deadline, today=None):
+def call_queue(session, year, change_deadline, payment_deadline, today=None, *, review=False):
     today = today or moscow_today()
     reasons = []
-    if change_deadline - timedelta(days=7) <= today <= change_deadline:
+    if change_deadline and change_deadline - timedelta(days=7) <= today <= change_deadline:
         reasons.append("direction_deadline")
-    if payment_deadline - timedelta(days=7) <= today <= payment_deadline:
+    if payment_deadline and payment_deadline - timedelta(days=7) <= today <= payment_deadline:
         reasons.append("payment_deadline")
+    if review:
+        reasons.append("review_application")
     if not reasons:
         return []
-    apps = session.scalars(group_query(year, quota=Quota.PAID.value).where(Application.status.in_(ACTIVE)))
+    apps = session.scalars(group_query(year, quota=Quota.PAID.value).where(Application.status.in_(("new", "pending", "participating", "accepted") if review else ACTIVE)))
     contracts = {c.application_id: c for c in session.scalars(select(Contract).join(Application).where(Application.year == year))}
     last_calls = {}
     for call in session.scalars(select(Call).join(Application).where(Application.year == year).order_by(Call.at, Call.id)):
@@ -224,7 +227,13 @@ def statistics(session, year):
                         if (d, c, f, q) in plans else None} for d, c, f, q, count in groups]}
 
 
-def xlsx_bytes(rows, *, extra_sheets=None):
+def ranking_sheet_title(index, direction):
+    # Excel ограничивает длину имени листа и набор допустимых символов.
+    label = re.sub(r"[\[\]:*?/\\]", " ", direction).strip(" '")
+    return f"{index:02d} {label}"[:31].rstrip(" '")
+
+
+def xlsx_bytes(rows, *, extra_sheets=None, ranking_sheets=None):
     workbook = Workbook()
     workbook.active.title = "Отчёт"
 
@@ -232,15 +241,26 @@ def xlsx_bytes(rows, *, extra_sheets=None):
         # Запрещаем формулы из внешнего Excel в экспортируемых строках.
         return "'" + value if isinstance(value, str) and value.startswith(("=", "+", "-", "@")) else value
 
-    for ws, records in [(workbook.active, rows), *(
-        (workbook.create_sheet(title), records) for title, records in (extra_sheets or {}).items()
-    )]:
-        if records:
-            columns = list(records[0])
+    if ranking_sheets:
+        workbook.remove(workbook.active)
+        targets = [(workbook.create_sheet(title), records) for title, records in ranking_sheets]
+    else:
+        targets = [(workbook.active, rows), *(
+            (workbook.create_sheet(title), records) for title, records in (extra_sheets or {}).items()
+        )]
+    for ws, records in targets:
+        if records or ranking_sheets:
+            columns = list(records[0]) if records else ["Место", "Номер абитуриента",
+                "Средний балл аттестата", "Категория", "Направление", "Форма обучения", "Уровень"]
             ws.append(columns)
             for row in records:
                 ws.append([safe(row.get(k)) for k in columns])
-            if ws is not workbook.active:
+            if "Средний балл аттестата" in columns:
+                score_column = columns.index("Средний балл аттестата") + 1
+                for cell in ws.iter_cols(min_col=score_column, max_col=score_column, min_row=2):
+                    for value in cell:
+                        value.number_format = "0.0000"
+            if ws is not workbook.active and not ranking_sheets:
                 ws.freeze_panes = "B2"
                 for index, key in enumerate(columns, 1):
                     ws.column_dimensions[get_column_letter(index)].width = (
@@ -279,7 +299,11 @@ def pdf_bytes(rows, campaign=""):
     out = io.BytesIO()
     score_label = "Средний балл аттестата" if is_college(campaign) else "Конкурсные баллы"
     data = [["Место", "Номер абитуриента", score_label, "Категория"]]
-    data += [list(row.values())[:4] for row in ranking_report_rows(rows, campaign)]
+    for row in ranking_report_rows(rows, campaign):
+        cells = list(row.values())[:4]
+        if is_college(campaign):
+            cells[2] = f"{cells[2]:.4f}".replace(".", ",")
+        data.append(cells)
     table = Table(data, repeatRows=1)
     table.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), "ReportSans"),
                                ("BACKGROUND", (0, 0), (-1, 0), colors.lightgrey),
