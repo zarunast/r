@@ -32,19 +32,20 @@ def seed_seat_plans(session, year):
         by_program[(row["code"], normalize(row["study_form"]))].append(row)
 
     candidates = defaultdict(set)
-    applications = session.scalars(select(Application).where(Application.year == year))
-    for app in applications:
-        direction = app.source.get("НПС/УГСН") or app.direction
-        code = PROGRAM_CODE.search(str(direction))
+    application_groups = session.execute(select(
+        Application.direction, Application.campaign, Application.study_form, Application.quota,
+        Application.source["НПС/УГСН"].as_string(),
+        Application.source["Обр.программа"].as_string(),
+    ).where(Application.year == year).distinct())
+    for direction, campaign, form, quota, code_value, profile_value in application_groups:
+        code = PROGRAM_CODE.search(str(code_value or direction))
         if not code or code.group().split(".")[1] not in {"03", "05"}:
             continue
-        rows = by_program[(code.group(), normalize(app.study_form))]
-        profile = normalize(app.source.get("Обр.программа") or PROGRAM_CODE.sub("", app.direction, count=1))
+        rows = by_program[(code.group(), normalize(form))]
+        profile = normalize(profile_value or PROGRAM_CODE.sub("", direction, count=1))
         matches = [row for row in rows if normalize(row["profile"]) == profile]
         if len(matches) == 1:
-            group = (app.direction, app.campaign, app.study_form)
-            # В исходном ЕПГУ «Направление» часто уже включает суффикс категории.
-            candidates[(*group, app.quota)].add(matches[0]["seats"][app.quota])
+            candidates[(direction, campaign, form, quota)].add(matches[0]["seats"][quota])
 
     count = 0
     for (direction, campaign, form, quota), seats in candidates.items():

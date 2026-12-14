@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarDays, MessageSquare, Phone, PhoneCall } from "lucide-react";
 import { demoDate } from "../demo";
 import { csvFile } from "./Rankings";
@@ -11,6 +11,7 @@ import {
   ErrorState,
   Modal,
   PageHeading,
+  Pagination,
   SaveButton,
 } from "../components/ui";
 
@@ -27,6 +28,11 @@ export function Calls() {
     presentation ? `/dashboard?year=${year}` : null,
   );
   const [selected, setSelected] = useState<CallItem | null>(null);
+  const pageSize = 50;
+  const [offset, setOffset] = useState(0);
+  useEffect(() => setOffset(0), [year, change, payment]);
+  const total = data?.length ?? 0;
+  const pageOffset = Math.min(offset, Math.max(0, Math.ceil(total / pageSize) - 1) * pageSize);
   return (
     <>
       <PageHeading
@@ -150,7 +156,7 @@ export function Calls() {
                 </tr>
               </thead>
               <tbody>
-                {data.map((item) => (
+                {data.slice(pageOffset, pageOffset + pageSize).map((item) => (
                   <tr key={item.application_id}>
                     <td>
                       <strong className="mono">{item.applicant_number}</strong>
@@ -214,6 +220,9 @@ export function Calls() {
               </tbody>
             </table>
           </div>
+        )}
+        {!!total && (
+          <Pagination total={total} offset={pageOffset} limit={pageSize} onChange={setOffset} />
         )}
       </section>
       {selected && (

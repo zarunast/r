@@ -205,26 +205,26 @@ def call_queue(session, year, change_deadline, payment_deadline, today=None):
         reasons.append("payment_deadline")
     if not reasons:
         return []
-    apps = session.scalars(group_query(year, quota=Quota.PAID.value).where(Application.status.in_(ELIGIBLE), current_application()))
-    contracts = {c.application_id: c for c in session.scalars(select(Contract).join(Application).where(Application.year == year))}
-    last_calls = {}
-    for call in session.scalars(select(Call).join(Application).where(Application.year == year).order_by(Call.at, Call.id)):
-        last_calls[call.application_id] = call
+    last_result = (select(Call.result).where(Call.application_id == Application.id)
+                   .order_by(Call.at.desc(), Call.id.desc()).limit(1).scalar_subquery())
+    rows = session.execute(select(
+        Application.id, Application.applicant_number, Application.direction, Application.consent,
+        Application.priority, Applicant.profile["Телефон"].as_string(), Contract.stage, last_result,
+    ).join(Applicant).outerjoin(Contract).where(
+        Application.year == year, Application.quota == Quota.PAID.value,
+        Application.status.in_(ELIGIBLE), current_application(),
+        Contract.paid.is_not(True),
+        (Contract.stage.is_(None)) | (Contract.stage != "cancelled"),
+        (last_result.is_(None)) | (last_result != "declined"),
+    ))
     result = []
-    for app in apps:
-        contract = contracts.get(app.id)
-        if contract and (contract.paid or contract.stage == "cancelled"):
-            continue
-        last = last_calls.get(app.id)
-        if last and last.result == "declined":
-            continue
-        person = require(session, Applicant, app.applicant_number)
-        score = (40 if app.consent else 0) + (25 if app.priority == 1 else 0)
-        score += 30 if contract and contract.stage in {"signed", "registered"} else 0
-        result.append({"application_id": app.id, "applicant_number": app.applicant_number,
-                       "phone": person.profile.get("Телефон", ""), "direction": app.direction,
+    for app_id, number, direction, consent, priority, phone, stage, last in rows:
+        score = (40 if consent else 0) + (25 if priority == 1 else 0)
+        score += 30 if stage in {"signed", "registered"} else 0
+        result.append({"application_id": app_id, "applicant_number": number,
+                       "phone": phone or "", "direction": direction,
                        "priority_score": score, "method": "rules_v1", "reasons": reasons,
-                       "last_result": last.result if last else None})
+                       "last_result": last})
     return sorted(result, key=lambda r: (-r["priority_score"], r["applicant_number"], r["application_id"]))
 
 

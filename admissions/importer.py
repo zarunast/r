@@ -2,17 +2,23 @@
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
+from functools import lru_cache
 from pathlib import Path
 import re
 
 from openpyxl import load_workbook
-from sqlalchemy import select
+from sqlalchemy import insert, select
 
 from .models import Applicant, Application, Quota, now
 
 
 def normalize(value):
-    return re.sub(r"[^а-яa-z0-9]", "", str(value or "").lower().replace("ё", "е"))
+    return normalize_string(str(value or ""))
+
+
+@lru_cache(maxsize=2048)
+def normalize_string(value):
+    return re.sub(r"[^а-яa-z0-9]", "", value.lower().replace("ё", "е"))
 
 
 ALIASES = {
@@ -171,6 +177,14 @@ def read_epgu(path, year, sheet=None):
                 break
         if header is None:
             raise ValueError("Не найдена строка заголовков. Нужны: " + ", ".join(sorted(REQUIRED)))
+        personal = {"Пол", "Дата рождения", "Место рождения", "Телефон", "Почта", "СНИЛС",
+                    "ДУЛ", "Серия", "Номер", "Страна выдачи", "Дата выдачи",
+                    "Тип документа ОУ", "Дата выдачи ОУ", "Организация, выдавшая документ ОУ",
+                    "Наличие ОУ", "Документы доп.", "Необходимость в общежитии"}
+        personal_headers = {k for k in header if k and (
+            k in personal or normalize(k) in ADDRESS_HEADERS or k.endswith((" посл", " пред"))
+        )}
+        exam_headers = EXAMS.intersection(header)
         seen = {}
         duplicates = 0
         for line, row in enumerate(rows, header_line + 1):
@@ -186,12 +200,7 @@ def read_epgu(path, year, sheet=None):
                 if isinstance(get("number"), (int, float)):
                     raise ValueError("Номер абитуриента должен быть текстом: иначе ведущие нули неизвестны")
                 raw = {k: text(v) for k, v in zip(header, row) if k}
-                personal = {"Пол", "Дата рождения", "Место рождения", "Телефон", "Почта", "СНИЛС",
-                            "ДУЛ", "Серия", "Номер", "Страна выдачи", "Дата выдачи",
-                            "Тип документа ОУ", "Дата выдачи ОУ", "Организация, выдавшая документ ОУ",
-                            "Наличие ОУ", "Документы доп.", "Необходимость в общежитии"}
-                profile = {k: v for k, v in raw.items() if k in personal or normalize(k) in ADDRESS_HEADERS
-                           or k.endswith((" посл", " пред"))}
+                profile = {key: raw[key] for key in personal_headers}
                 applicant = {"number": number, "surname": text(get("surname")),
                              "first_name": text(get("first_name")), "patronymic": text(get("patronymic")),
                              "profile": profile}
@@ -203,9 +212,9 @@ def read_epgu(path, year, sheet=None):
                            quota=quota_for(get("category")), priority=integer(get("priority", 1), "Приоритет", 1, 100),
                            status=STATUS[status_raw], total_score=integer(get("total_score") or 0, "Сумма баллов"),
                            achievements=integer(get("achievements", 0) or 0, "Общие ИД", 0, 100),
-                           exams={k: integer(v, k, 0, 100) for k, v in raw.items() if k in EXAMS and v},
+                           exams={k: integer(raw[k], k, 0, 100) for k in exam_headers if raw[k]},
                            consent=boolean(get("consent", False)), source=raw)
-                if not has_imported_total(raw):
+                if not text(get("total_score")):
                     estimate = inferred_total(app["direction"], raw, app["exams"], app["achievements"])
                     if estimate is not None:
                         app["total_score"] = estimate
@@ -303,13 +312,14 @@ def import_epgu(db, path, year, sheet=None, *, filename=None):
                         app.source["_snapshot_date"] < snapshot and (app.campaign, app.study_form) in scopes):
                     report.absent_applications += 1
                     app.source = {**app.source, "_missing_from_snapshot": snapshot}
+        new_applications = []
         for _, values in parsed:
             key = application_key(values)
             if snapshot:
                 values["source"]["_snapshot_date"] = snapshot
             existing = applications.get(key)
             if existing is None:
-                session.add(Application(**values))
+                new_applications.append(values)
                 report.new_applications += 1
             else:
                 prior_source = existing.source
@@ -342,6 +352,8 @@ def import_epgu(db, path, year, sheet=None, *, filename=None):
                     report.updated_applications += 1
                 else:
                     report.unchanged_applications += 1
+        if new_applications:
+            session.execute(insert(Application), new_applications)
         if year == 2026 and parsed:
             from .seat_reference import seed_seat_plans
             session.flush()

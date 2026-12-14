@@ -245,6 +245,11 @@ export function ImportModal({
               В файле должны быть столбцы «Номер договора» и «Оплачен».
             </p>
           )}
+          {busy && (
+            <p className="notice-inline" role="status">
+              {kind === "epgu" ? "Проверяем строки Excel и обновляем заявления…" : "Сверяем оплаты по Excel…"}
+            </p>
+          )}
           {error && <ErrorState error={error} />}
           <div className="modal-footer">
             <button

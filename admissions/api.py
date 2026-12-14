@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, timezone
 import io
 import ipaddress
+from itertools import groupby
 import os
 from pathlib import Path
 import tempfile
@@ -613,20 +614,30 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, *, lo
 
     @app.get("/reports/ranking-workbook", dependencies=private)
     def ranking_workbook(year: int, s=Depends(session)):
-        from .web import staff_rankings
-        groups = s.execute(select(Application.direction, Application.campaign, Application.study_form)
-                           .where(Application.year == year).distinct().order_by(
-                               Application.direction, Application.campaign, Application.study_form)).all()
         headings = ["Направление", "Кампания", "Форма обучения",
                     "Место", "Номер ЕПГУ", "ФИО", "Баллы", "Приоритет", "Согласие"]
         by_quota = {quota: [] for quota in svc.QUOTA_TITLES}
-        for direction, campaign, study_form in groups:
-            for quota, rows in staff_rankings(s, year, direction, campaign, study_form).items():
-                by_quota[quota].extend(dict(zip(headings, (
-                    direction, campaign, study_form,
-                    row["rank"], row["applicant_number"], row["full_name"], row["score"],
-                    row["priority"], "Да" if row["consent"] else "Нет",
-                ))) for row in rows)
+        group_columns = (Application.direction, Application.campaign, Application.study_form, Application.quota)
+        rows = s.execute(select(
+            *group_columns, Application.applicant_number, Application.total_score,
+            Application.priority, Application.consent, Applicant.surname, Applicant.first_name, Applicant.patronymic,
+        ).join(Applicant).where(
+            Application.year == year, Application.status.in_(svc.ACTIVE), svc.current_application(),
+        ).order_by(*group_columns, *svc.competition_order()))
+        for group, members in groupby(rows, key=lambda row: tuple(row[:4])):
+            direction, campaign, study_form, quota = group
+            previous = None
+            place = 0
+            for index, row in enumerate(members, 1):
+                _, _, _, _, number, score, priority, consent, surname, first_name, patronymic = row
+                tie = (priority == 1 and consent, score)
+                if tie != previous:
+                    place = index
+                    previous = tie
+                name = " ".join(filter(None, (surname, first_name, patronymic)))
+                by_quota[quota].append(dict(zip(headings, (
+                    direction, campaign, study_form, place, number, name, score, priority, "Да" if consent else "Нет",
+                ))))
         sheets = [(svc.QUOTA_TITLES[quota], rows) for quota, rows in by_quota.items()]
         return Response(svc.xlsx_bytes(sheets=sheets, columns=headings),
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

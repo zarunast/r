@@ -1,5 +1,6 @@
 """Печатная форма проекта приказа о зачислении в вуз."""
 from collections import defaultdict
+from copy import deepcopy
 from io import BytesIO
 
 from docx import Document
@@ -141,13 +142,24 @@ def add_table(doc, entries):
          str(app.total_score))
         for number, (app, person) in enumerate(entries, 1)
     )]
-    for row_index, values in enumerate(rows):
-        row = table.rows[0] if row_index == 0 else table.add_row()
+    header, *members = rows
+
+    def fill(row, values, *, is_header=False):
         row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
         for cell, value, width in zip(row.cells, values, widths):
             cell.width = width
             paragraph = cell.paragraphs[0]
             paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
             paragraph.paragraph_format.space_after = Pt(1)
-            paragraph.paragraph_format.keep_with_next = row_index == 0
-            paragraph.add_run(value).bold = row_index == 0
+            paragraph.paragraph_format.keep_with_next = is_header
+            paragraph.add_run(value).bold = is_header
+
+    fill(table.rows[0], header, is_header=True)
+    if members:
+        prototype = table.add_row()
+        fill(prototype, members[0])
+        for member in members[1:]:
+            element = deepcopy(prototype._tr)
+            for label, value in zip(element.xpath(".//w:t"), member):
+                label.text = value
+            table._tbl.append(element)
