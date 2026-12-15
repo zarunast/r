@@ -358,8 +358,13 @@ def test_complete_contract_validates_and_fills_both_forms(web):
 
     client, auth = web
     with client.app.state.db.uow() as db:
+        person = db.get(Applicant, "001")
+        person.profile = {**person.profile, "Телефон": ""}
         app = Application(applicant_number="001", year=2026, campaign="бак",
-                          direction="ИТ", study_form="Очная", quota="paid", total_score=250)
+                          direction="ИТ", study_form="Очная", quota="paid", total_score=250,
+                          source={"Серия паспорта": "12 34", "Номер паспорта": "567890",
+                                  "Кем выдан паспорт": "Учебное подразделение",
+                                  "Номер телефона": "+7 (900) 000-00-01", "Email": "example@example.invalid"})
         db.add(app)
         db.flush()
         app_id = app.id
@@ -368,6 +373,15 @@ def test_complete_contract_validates_and_fills_both_forms(web):
     prefix = f"/contracts/{response.json()['id']}"
     fields = client.get(prefix + "/document-fields", headers=auth).json()
     assert next(field for field in fields if field["key"] == "full_name")["value"] == "Тестов Иван"
+    draft = client.get(prefix + "/document", headers=auth)
+    assert draft.status_code == 200
+    draft_doc = Document(io.BytesIO(draft.content))
+    cells = "\n".join(cell.text for t in draft_doc.tables for row in t.rows for cell in row.cells)
+    assert "12 34 567890" in cells and "+7 (900) 000-00-01" in cells and "example@example.invalid" in cells
+    for table in draft_doc.tables:
+        assert sum(column.width for column in table.columns) <= draft_doc.sections[0].page_width - sum(
+            [draft_doc.sections[0].left_margin, draft_doc.sections[0].right_margin]
+        )
     assert client.post(prefix + "/complete-document", headers=auth, json={}).status_code == 400
     values = {field["key"]: field["value"] or "Тестовое значение" for field in fields}
     filled = client.post(prefix + "/complete-document", headers=auth, json=values)

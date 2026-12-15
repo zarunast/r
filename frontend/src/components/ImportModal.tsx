@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { CheckCircle2, FileSpreadsheet, UploadCloud, X } from "lucide-react";
 import { useLoad, useStore } from "../store";
-import type { ImportReport } from "../types";
-import { numberFormat, statusLabels } from "../types";
+import type { CallItem, ImportReport } from "../types";
+import { callLabels, numberFormat, statusLabels } from "../types";
 import { ErrorState, Modal, SaveButton } from "./ui";
 
 export function ImportModal({
@@ -27,8 +27,8 @@ export function ImportModal({
       }
     | null
   >(null);
-  const priorities = useLoad<{ high: number; medium: number; normal: number }>(
-    report && kind === "epgu" && !demo ? `/calls/queue?year=${year}&review=true&summary=true` : null,
+  const priorities = useLoad<{ high: number; medium: number; normal: number; contacts: CallItem[]; contact_count: number }>(
+    report && kind === "epgu" && !demo ? `/calls/queue?year=${year}&review=true&summary=true&preview=10` : null,
   );
   const input = useRef<HTMLInputElement>(null);
   const choose = (f?: File) => {
@@ -65,6 +65,35 @@ export function ImportModal({
           </div>
           <h3>Обработка завершена</h3>
           <p>Файл «{file?.name}»</p>
+          {kind === "epgu" && priorities.loading && (
+            <p className="notice-inline" role="status">Формируем очередь обзвона…</p>
+          )}
+          {priorities.error && <ErrorState error={priorities.error} />}
+          {priorities.data && (
+            <section aria-label="Кому позвонить">
+              <h4>Кому позвонить · {numberFormat(priorities.data.contact_count)} чел.</h4>
+              {priorities.data.contacts.length ? (
+                <div className="table-scroll">
+                  <table>
+                    <thead><tr><th>Абитуриент</th><th>Телефон</th><th>Приоритет</th><th>Последний звонок</th></tr></thead>
+                    <tbody>
+                      {priorities.data.contacts.map((contact) => (
+                        <tr key={contact.applicant_number}>
+                          <td>{contact.full_name || contact.applicant_number}<small className="block muted">{contact.direction}</small></td>
+                          <td><a href={`tel:${contact.phone.replace(/[^+\d]/g, "")}`}>{contact.phone}</a></td>
+                          <td>{contact.priority_score >= 65 ? "Высокий" : contact.priority_score >= 40 ? "Средний" : "Обычный"} · {contact.priority_score}</td>
+                          <td>
+                            <small className="block muted">{contact.last_result ? callLabels[contact.last_result] : "Ещё не звонили"}</small>
+                            <a className="button small" href={`#/calls/import/${contact.application_id}`} onClick={onClose}>Отметить звонок</a>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : <p>В очереди пока нет абитуриентов с указанным телефоном.</p>}
+            </section>
+          )}
           <div className="import-counts">
             {"new_applicants" in report ? (
               <>

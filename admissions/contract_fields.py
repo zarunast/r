@@ -105,17 +105,28 @@ def defaults(session, contract):
     person = session.get(Applicant, app.applicant_number)
     profile = {key: text(value) for data in (app.source, person.profile)
                for key, value in data.items() if text(value)}
-    passport_number = " ".join(filter(None, [profile.get("Серия"), profile.get("Номер")]))
+    fields = {normalize(key): value for key, value in profile.items()}
+
+    def first(*keys):
+        return next((fields[normalize(key)] for key in keys if fields.get(normalize(key))), "")
+
+    passport_number = " ".join(filter(None, [
+        first("Серия паспорта", "Серия ДУЛ", "Серия"),
+        first("Номер паспорта", "Номер ДУЛ", "Номер"),
+    ]))
+    passport = first("Паспорт", "Паспортные данные") or ", ".join(filter(None, [
+        first("ДУЛ", "Вид документа, удостоверяющего личность"), passport_number,
+        first("Кем выдан паспорт", "Кем выдан", "Орган, выдавший паспорт"),
+        first("Дата выдачи паспорта", "Дата выдачи ДУЛ", "Дата выдачи"),
+        first("Страна выдачи"),
+    ]))
     return {
         "full_name": " ".join(filter(None, [person.surname, person.first_name, person.patronymic])),
         "student_birth": profile.get("Дата рождения", ""),
         "student_address": imported_address(profile, app.source),
-        "student_phone": profile.get("Телефон") or text(app.source.get("Телефон")),
-        "student_email": profile.get("Почта") or text(app.source.get("Электронная почта")),
-        "student_passport": ", ".join(filter(None, [
-            profile.get("ДУЛ"), passport_number, profile.get("Кем выдан"),
-            profile.get("Дата выдачи"), profile.get("Страна выдачи"),
-        ])),
+        "student_phone": first("Телефон", "Номер телефона", "Мобильный телефон", "Контактный телефон"),
+        "student_email": first("Почта", "Электронная почта", "Email", "E-mail"),
+        "student_passport": passport,
         "program_title": text(app.source.get("Обр.программа")) or app.direction,
         "program_direction": " · ".join((app.study_form, text(app.source.get("НПС/УГСН")) or app.direction)),
         "first_academic_year": f"{app.year}–{app.year + 1}",

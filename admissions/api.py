@@ -568,14 +568,21 @@ def create_app(database_url=None, jwt_secret=None, internal_networks=None, *, lo
 
     @app.get("/calls/queue", dependencies=private)
     def calls(year: int, change_deadline: date | None = None, payment_deadline: date | None = None,
-              review: bool = False, summary: bool = False, s=Depends(session)):
+              review: bool = False, summary: bool = False, preview: int = Query(0, ge=0, le=50), s=Depends(session)):
         queue = svc.call_queue(s, year, change_deadline, payment_deadline, today=as_of, review=review)
 
         if not summary:
             return queue
         high = sum(row["priority_score"] >= 65 for row in queue)
         medium = sum(40 <= row["priority_score"] < 65 for row in queue)
-        return {"high": high, "medium": medium, "normal": len(queue) - high - medium}
+        counts = {"high": high, "medium": medium, "normal": len(queue) - high - medium}
+        if preview:
+            people = {}
+            for row in queue:
+                if row["phone"]:
+                    people.setdefault(row["applicant_number"], row)
+            return {**counts, "contacts": list(people.values())[:preview], "contact_count": len(people)}
+        return counts
 
     @app.post("/calls", dependencies=private, status_code=201)
     def log_call(body: CallData, user=Depends(staff), s=Depends(session)):

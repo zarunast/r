@@ -15,7 +15,7 @@ import {
   SaveButton,
 } from "../components/ui";
 
-export function Calls({ review = false }: { review?: boolean }) {
+export function Calls({ review = false, initialApplicationId = null }: { review?: boolean; initialApplicationId?: number | null }) {
   const { year, user, demo, dates, setDates } = useStore();
   const { change, payment } = dates;
   const { data, loading, error } = useLoad<CallItem[]>(
@@ -29,7 +29,9 @@ export function Calls({ review = false }: { review?: boolean }) {
   const dashboard = useLoad<{ date: string }>(
     presentation ? `/dashboard?year=${year}` : null,
   );
+  const [pendingId, setPendingId] = useState(initialApplicationId);
   const [selected, setSelected] = useState<CallItem | null>(null);
+  const activeCall = selected || data?.find((item) => item.application_id === pendingId);
   const pageSize = 50;
   const [offset, setOffset] = useState(0);
   useEffect(() => setOffset(0), [year, change, payment]);
@@ -162,7 +164,8 @@ export function Calls({ review = false }: { review?: boolean }) {
                 {data.slice(pageOffset, pageOffset + pageSize).map((item) => (
                   <tr key={item.application_id}>
                     <td>
-                      <strong className="mono">{item.applicant_number}</strong>
+                      <strong>{item.full_name || item.applicant_number}</strong>
+                      {item.full_name && <small className="block muted">{item.applicant_number}</small>}
                       <small className="block muted">Платное обучение</small>
                     </td>
                     <td>{item.direction}</td>
@@ -212,10 +215,10 @@ export function Calls({ review = false }: { review?: boolean }) {
                     <td>
                       <button
                         className="button small"
-                        onClick={() => setSelected(item)}
+                        onClick={() => { setPendingId(null); setSelected(item); }}
                       >
                         <MessageSquare size={15} />
-                        Результат
+                        Отметить звонок
                       </button>
                     </td>
                   </tr>
@@ -228,8 +231,8 @@ export function Calls({ review = false }: { review?: boolean }) {
           <Pagination total={total} offset={pageOffset} limit={pageSize} onChange={setOffset} />
         )}
       </section>
-      {selected && (
-        <CallResult item={selected} onClose={() => setSelected(null)} />
+      {activeCall && (
+        <CallResult item={activeCall} onClose={() => { setPendingId(null); setSelected(null); }} />
       )}
     </>
   );
@@ -248,7 +251,7 @@ function CallResult({
   return (
     <Modal
       title="Результат звонка"
-      subtitle={`Абитуриент ${item.applicant_number} · ${item.direction}`}
+      subtitle={`${item.full_name || item.applicant_number} · ${item.direction}`}
       onClose={onClose}
     >
       <form

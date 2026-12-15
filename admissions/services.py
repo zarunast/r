@@ -1,3 +1,4 @@
+from bisect import bisect_right
 from datetime import date, datetime, timedelta, timezone
 import io
 import json
@@ -212,6 +213,7 @@ def call_queue(session, year, change_deadline, payment_deadline, today=None, *, 
     rows = session.execute(select(
         Application.id, Application.applicant_number, Application.direction, Application.consent,
         Application.priority, Applicant.profile["Телефон"].as_string(), Contract.stage, last_result,
+        Applicant.surname, Applicant.first_name, Applicant.patronymic,
     ).join(Applicant).outerjoin(Contract).where(
         Application.year == year, Application.quota == Quota.PAID.value,
         Application.status.in_((*ELIGIBLE, "new", "pending") if review else ELIGIBLE), current_application(),
@@ -220,11 +222,12 @@ def call_queue(session, year, change_deadline, payment_deadline, today=None, *, 
         (last_result.is_(None)) | (last_result != "declined"),
     ))
     result = []
-    for app_id, number, direction, consent, priority, phone, stage, last in rows:
+    for app_id, number, direction, consent, priority, phone, stage, last, surname, first_name, patronymic in rows:
         score = (40 if consent else 0) + (25 if priority == 1 else 0)
         score += 30 if stage in {"signed", "registered"} else 0
         result.append({"application_id": app_id, "applicant_number": number,
                        "phone": phone or "", "direction": direction,
+                       "full_name": " ".join(filter(None, (surname, first_name, patronymic))),
                        "priority_score": score, "method": "rules_v1", "reasons": reasons,
                        "last_result": last})
     return sorted(result, key=lambda r: (-r["priority_score"], r["applicant_number"], r["application_id"]))
@@ -354,18 +357,28 @@ def render_contract(session, contract, template, fields=None):
     document = Document(template)
     def replace_container(container):
         for paragraph in container.paragraphs:
-            original = paragraph.text
-            replaced = original
-            for name, value in values.items():
-                replaced = replaced.replace("{{" + name + "}}", value)
-            if replaced != original:
-                if paragraph.runs:
-                    paragraph.runs[0].text = replaced
-                    for run in paragraph.runs[1:]:
-                        run.text = ""
+            runs = paragraph.runs
+            source = "".join(run.text for run in runs)
+            offsets = [0]
+            for run in runs:
+                offsets.append(offsets[-1] + len(run.text))
+            for match in reversed(list(re.finditer(r"\{\{([^{}]+)\}\}", source))):
+                name = match[1]
+                if name not in values:
+                    raise ValueError("В шаблоне есть неподдерживаемый маркер")
+                value = str(values[name]) if values[name] is not None else ""
+                first = bisect_right(offsets, match.start()) - 1
+                last = bisect_right(offsets, match.end() - 1) - 1
+                start = match.start() - offsets[first]
+                end = match.end() - offsets[last]
+                if first == last:
+                    runs[first].text = runs[first].text[:start] + value + runs[first].text[end:]
                 else:
-                    paragraph.add_run(replaced)
-            if "{{" in replaced:
+                    runs[first].text = runs[first].text[:start] + value
+                    for run in runs[first + 1:last]:
+                        run.text = ""
+                    runs[last].text = runs[last].text[end:]
+            if "{{" in paragraph.text:
                 raise ValueError("В шаблоне есть неподдерживаемый маркер")
         for table in container.tables:
             for row in table.rows:

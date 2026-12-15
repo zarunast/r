@@ -113,6 +113,7 @@ export type CallItem = {
   application_id: number;
   applicant_number: string;
   phone: string;
+  full_name?: string;
   direction: string;
   priority_score: number;
   method: string;
