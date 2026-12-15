@@ -139,6 +139,7 @@ export type ImportReport = {
   updated_applicants: number;
   new_applications: number;
   updated_applications: number;
+  unchanged_applications?: number;
   statuses?: Record<string, number>;
   status_changes?: number;
   absent_applications?: number;

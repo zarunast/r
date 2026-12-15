@@ -23,7 +23,7 @@ export function Dashboard({
   onImport: () => void;
   callCount?: number;
 }) {
-  const { year, user, demo, download, notify, setDates } = useStore();
+  const { year, user, demo, download, notify } = useStore();
   const { data, loading, error } = useLoad<DashboardData>(
     `/dashboard?year=${year}`,
   );
@@ -170,7 +170,6 @@ export function Dashboard({
             <a
               className="button"
               href="#/calls"
-              onClick={() => data && setDates({ change: data.date, payment: data.date })}
             >
               Кому позвонить · {numberFormat(presentation.data.to_call)} чел.
             </a>

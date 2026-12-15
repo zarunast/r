@@ -15,15 +15,13 @@ import {
   SaveButton,
 } from "../components/ui";
 
-export function Calls({ review = false, initialApplicationId = null }: { review?: boolean; initialApplicationId?: number | null }) {
+export function Calls({ initialApplicationId = null }: { initialApplicationId?: number | null }) {
   const { year, user, demo, dates, setDates } = useStore();
   const { change, payment } = dates;
+  const [deadlineOnly, setDeadlineOnly] = useState(false);
+  const review = !deadlineOnly || !(change || payment);
   const { data, loading, error } = useLoad<CallItem[]>(
-    review
-      ? `/calls/queue?${params({ year, review: "true" })}`
-      : change && payment
-      ? `/calls/queue?${params({ year, change_deadline: change, payment_deadline: payment })}`
-      : null,
+    `/calls/queue?${params({ year, review: review ? "true" : "", change_deadline: change, payment_deadline: payment })}`,
   );
   const presentation = user.login === "demo-secretary";
   const dashboard = useLoad<{ date: string }>(
@@ -34,7 +32,7 @@ export function Calls({ review = false, initialApplicationId = null }: { review?
   const activeCall = selected || data?.find((item) => item.application_id === pendingId);
   const pageSize = 50;
   const [offset, setOffset] = useState(0);
-  useEffect(() => setOffset(0), [year, change, payment]);
+  useEffect(() => setOffset(0), [year, change, payment, deadlineOnly]);
   const total = data?.length ?? 0;
   const pageOffset = Math.min(offset, Math.max(0, Math.ceil(total / pageSize) - 1) * pageSize);
   return (
@@ -55,7 +53,7 @@ export function Calls({ review = false, initialApplicationId = null }: { review?
           </span>
           <div>
             <h3>Сроки приёмной кампании</h3>
-            <p>Очередь формируется за 7 дней до каждого срока</p>
+            <p>Сроки можно использовать для фильтрации очереди</p>
           </div>
         </div>
         <label className="field">
@@ -94,7 +92,11 @@ export function Calls({ review = false, initialApplicationId = null }: { review?
         )}
       </div>
       <div className="notice-inline">
-        {review && <p>Проверка заявлений после импорта. Приоритеты рассчитаны по данным реестра.</p>}
+        <label className="checkbox-field">
+          <input type="checkbox" checked={deadlineOnly} disabled={!(change || payment)}
+            onChange={(event) => setDeadlineOnly(event.target.checked)} />
+          Только если до одного из сроков осталось 7 дней или меньше
+        </label>
         Приоритет учитывает согласие, выбор направления и этап договора. Это
         оценка интереса, а не вероятность поступления.
         {demo &&
@@ -137,11 +139,6 @@ export function Calls({ review = false, initialApplicationId = null }: { review?
           <ErrorState error={error} />
         ) : loading ? (
           <Busy />
-        ) : !review && (!change || !payment) ? (
-          <Empty
-            title="Укажите сроки кампании"
-            text="Введите фактические даты изменения направления и закрытия оплаты, чтобы сформировать очередь."
-          />
         ) : !data?.length ? (
           <Empty
             title={review ? "Заявлений для обзвона нет" : "Звонков на выбранные сроки нет"}

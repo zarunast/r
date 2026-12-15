@@ -466,7 +466,7 @@ export async function demoRequest<T>(
       new Date(deadline).getTime() >= new Date(today).getTime() &&
       new Date(deadline).getTime() - new Date(today).getTime() <= 7 * 86400000;
     output =
-      within(q.get("change_deadline")) || within(q.get("payment_deadline"))
+      q.get("review") === "true" || within(q.get("change_deadline")) || within(q.get("payment_deadline"))
         ? inYear
             .filter(
               (a) =>

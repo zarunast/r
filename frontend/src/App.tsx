@@ -22,9 +22,7 @@ import {
 import { useLoad, useStore } from "./store";
 import {
   initials,
-  params,
   type Activity as ActivityItem,
-  type CallItem,
   type Page,
   type Result,
 } from "./types";
@@ -90,11 +88,10 @@ function OperatorWorkspace() {
   const [bell, setBell] = useState(false);
   const [profile, setProfile] = useState(false);
   const events = useLoad<Result<ActivityItem>>("/activities?limit=3");
-  const calls = useLoad<CallItem[]>(
-    dates.change && dates.payment
-      ? `/calls/queue?${params({ year, change_deadline: dates.change, payment_deadline: dates.payment })}`
-      : null,
+  const calls = useLoad<{ high: number; medium: number; normal: number }>(
+    route === "dashboard" && !demo ? `/calls/queue?year=${year}&review=true&summary=true` : null,
   );
+  const callCount = calls.data ? calls.data.high + calls.data.medium + calls.data.normal : undefined;
   useEffect(() => {
     const handler = () => {
       setRoute(window.location.hash.replace("#/", "") || "dashboard");
@@ -160,7 +157,7 @@ function OperatorWorkspace() {
   const importEpgu = () => setImportKind("epgu");
   const content =
     route === "dashboard" ? (
-      <Dashboard onImport={importEpgu} callCount={calls.data?.length} />
+      <Dashboard onImport={importEpgu} callCount={callCount} />
     ) : route === "registry" || route === "registry/enrollment" ? (
       <Registry key={route} onImport={importEpgu} initialStatus={route === "registry/enrollment" ? "in_enrollment_order" : ""} />
     ) : route === "rankings" ? (
@@ -168,7 +165,7 @@ function OperatorWorkspace() {
     ) : route === "contracts" ? (
       <Contracts onPayments={() => setImportKind("payments")} />
     ) : route === "calls" || route === "calls/import" || route.startsWith("calls/import/") ? (
-      <Calls key={route} review={route !== "calls"} initialApplicationId={Number(route.split("/")[2]) || null} />
+      <Calls key={route} initialApplicationId={Number(route.split("/")[2]) || null} />
     ) : route === "reports" ? (
       <Reports />
     ) : route === "activity" ? (
@@ -226,8 +223,8 @@ function OperatorWorkspace() {
                 >
                   <Icon size={19} strokeWidth={1.8} />
                   <span>{label}</span>
-                  {id === "calls" && !!calls.data?.length && (
-                    <span className="nav-count">{calls.data.length}</span>
+                  {id === "calls" && !!callCount && (
+                    <span className="nav-count">{callCount}</span>
                   )}
                 </a>
               ))}
